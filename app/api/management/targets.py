@@ -29,12 +29,13 @@ async def create_target(payload: TargetCreate, db: AsyncSession = Depends(get_db
         token_hash=hash_token(token)
     )
 
-    # Добавления в БД
+    # Добавление в БД
     db.add(target)
     await db.commit()
     await db.refresh(target)
 
     return TargetCreated.model_validate({**TargetOut.model_validate(target).model_dump(), "device_token": token})
+
 
 @router.get('/targets', response_model=list[TargetOut])
 async def get_targets(db: AsyncSession = Depends(get_db)) -> list[TargetOut]:
@@ -42,17 +43,15 @@ async def get_targets(db: AsyncSession = Depends(get_db)) -> list[TargetOut]:
     res = await db.execute(select(Target).order_by(Target.created_at.desc()))
     return [TargetOut.model_validate(x) for x in res.scalars().all()]
 
-# Переделать под БД
+
 @router.get('/targets/{target_id}', response_model=TargetOut)
-def get_target_by_id(target_id: uuid.UUID) -> TargetOut:
-    for target in targets:
-        if target['id'] == target_id:
-            return TargetOut(
-                id=target['id'],
-                controller_id=target['controller_id'],
-                name=target['name']
-            )
-    raise HTTPException(status_code=404, detail='Target not found')
+async def get_target_by_id(target_id: uuid.UUID, db: AsyncSession = Depends(get_db)) -> TargetOut:
+    """Получение девайса по ID"""
+    res = await db.execute(select(Target).where(Target.id==target_id))
+    target = res.scalar_one_or_none()
+    if not target:
+        raise HTTPException(status_code=404, detail='Target not found')
+    return TargetOut.model_validate(target)
 
 # Переделать под БД
 @router.delete('/targets/{target_id}', status_code=status.HTTP_204_NO_CONTENT)
