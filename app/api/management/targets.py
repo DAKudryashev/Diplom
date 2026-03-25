@@ -15,6 +15,7 @@ targets = []
 
 @router.post('/targets', response_model=TargetCreated, status_code=status.HTTP_201_CREATED)
 async def create_target(payload: TargetCreate, db: AsyncSession = Depends(get_db)) -> TargetCreated:
+    """Создание девайса"""
     # Проверка: существует ли устройство с таким controller_id
     res = await db.execute(select(Target).where(Target.controller_id==payload.controller_id))
     if res.scalar_one_or_none():
@@ -35,17 +36,11 @@ async def create_target(payload: TargetCreate, db: AsyncSession = Depends(get_db
 
     return TargetCreated.model_validate({**TargetOut.model_validate(target).model_dump(), "device_token": token})
 
-# Переделать под БД
 @router.get('/targets', response_model=list[TargetOut])
-def get_targets() -> list[TargetOut]:
-    res = []
-    for target in targets:
-        res.append(TargetOut(
-            id=target['id'],
-            controller_id=target['controller_id'],
-            name=target['name']
-        ))
-    return res
+async def get_targets(db: AsyncSession = Depends(get_db)) -> list[TargetOut]:
+    """Возвращение списка всех девайсов в порядке создания"""
+    res = await db.execute(select(Target).order_by(Target.created_at.desc()))
+    return [TargetOut.model_validate(x) for x in res.scalars().all()]
 
 # Переделать под БД
 @router.get('/targets/{target_id}', response_model=TargetOut)
