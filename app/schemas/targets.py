@@ -12,7 +12,11 @@ class TargetOut(BaseModel):
     id: uuid.UUID
     controller_id: str
     name: str
+    created_at: datetime
+    last_seen_at: datetime | None
 
+    class Config:
+        from_attributes = True
 
 class TargetCreated(TargetOut):
     device_token: str = Field(..., description='Returns only once on target creation')

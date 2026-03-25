@@ -4,7 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
 from app.schemas.targets import TargetCreate, TargetCreated, TargetOut
-from app.core.security import generate_device_token
+from app.core.security import generate_device_token, hash_token
 from app.db.database import get_db
 from app.models import Target
 
@@ -21,17 +21,19 @@ async def create_target(payload: TargetCreate, db: AsyncSession = Depends(get_db
         raise HTTPException(status_code=409, detail='controller_id already exists')
 
     # Создание устройства
+    token = generate_device_token()
     target = Target(
         controller_id = payload.controller_id,
         name=payload.name,
-        token_hash=hash_token()
+        token_hash=hash_token(token)
     )
 
-    # Добавление в БД (поменять)
-    targets.append(target)
-    print(targets)
+    # Добавления в БД
+    db.add(target)
+    await db.commit()
+    await db.refresh(target)
 
-    return TargetCreated(**target)
+    return TargetCreated.model_validate({**TargetOut.model_validate(target).model_dump(), "device_token": token})
 
 # Переделать под БД
 @router.get('/targets', response_model=list[TargetOut])
