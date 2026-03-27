@@ -1,0 +1,16 @@
+from pydantic import BaseModel, Field
+from datetime import datetime
+import uuid
+
+class DistributionSetCreate(BaseModel):
+    name: str = Field(..., min_length=2, max_length=256)
+    version: str = Field(..., min_length=1, max_length=64)
+    description: str | None = Field(default=None, max_length=256)
+
+
+class DistributionSetOut(BaseModel):
+    id: uuid.UUID
+    version: str
+    description: str
+    created_at: datetime
+    updated_at: datetime | None = None

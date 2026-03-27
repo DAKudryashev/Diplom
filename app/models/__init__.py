@@ -1,5 +1,10 @@
-from app.models.target import Target
+from app.models.target import TargetORM
+from app.models.target_type import TargetTypeORM
+from app.models.distribution_set import DistributionSetORM
+
 
 __all__ = [
-    "Target"
+    "TargetORM",
+    "TargetTypeORM",
+    "DistributionSetORM"
 ]
