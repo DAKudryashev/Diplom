@@ -1,12 +1,17 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 import uuid
 from datetime import datetime
 
 
 class ArtifactOut(BaseModel):
     id: uuid.UUID
-    distribution_id: uuid.UUID
     filename: str
-    sha256: str
     size: int
+    sha256: str
+
+    storage_kind: str = 'local'
+    storage_path: str
+
     created_at: datetime
+
+    distribution_set_id: uuid.UUID | None = None
