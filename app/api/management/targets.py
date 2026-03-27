@@ -20,7 +20,7 @@ async def create_target(payload: TargetCreate, db: AsyncSession = Depends(get_db
 
     # Создание устройства
     target = TargetORM(
-        controller_id = payload.controller_id,
+        controller_id=payload.controller_id,
         name=payload.name,
         description=payload.description
     )

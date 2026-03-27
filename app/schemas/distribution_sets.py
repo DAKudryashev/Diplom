@@ -11,6 +11,9 @@ class DistributionSetCreate(BaseModel):
 class DistributionSetOut(BaseModel):
     id: uuid.UUID
     version: str
-    description: str
+    description: str | None
     created_at: datetime
     updated_at: datetime | None = None
+
+    class Config:
+        from_attributes = True
