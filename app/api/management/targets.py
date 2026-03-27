@@ -4,7 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
 from app.schemas.targets import TargetCreate, TargetOut #, TargetCreated
-from app.db.database import get_db
+from app.db.session import get_db
 from app.models.target import TargetORM
 
 router = APIRouter(tags=['Targets'])

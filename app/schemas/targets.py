@@ -32,12 +32,3 @@ class TargetOut(BaseModel):
 # class TargetCreated(TargetOut):
 #     device_token: str = Field(..., description='Returns only once on target creation')
 
-
-class TargetTypeCreate(BaseModel):
-    name: str = Field(..., min_length=1, max_length=256)
-    description: str | None = Field(default=None, max_length=256)
-
-class TargetTypeOut(BaseModel):
-    id: uuid.UUID
-    name: str
-    description: str
