@@ -15,7 +15,7 @@ class TargetOut(BaseModel):
     # Для внешних API
     controller_id: str
     name: str
-    description: str
+    description: str | None
     status: str = 'OFFLINE'
     last_poll: datetime | None = None
     created_at: datetime
