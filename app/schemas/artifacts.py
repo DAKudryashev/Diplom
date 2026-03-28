@@ -14,4 +14,7 @@ class ArtifactOut(BaseModel):
 
     created_at: datetime
 
-    distribution_set_id: uuid.UUID | None = None
+    software_module_id: uuid.UUID | None
+
+    class Config:
+        from_attributes = True
