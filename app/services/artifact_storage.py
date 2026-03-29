@@ -4,6 +4,7 @@ from pathlib import Path
 from fastapi import UploadFile
 
 from app.core.config import settings
+from app.models.artifact import ArtifactORM
 
 
 class ArtifactStorage:
@@ -39,3 +40,16 @@ class ArtifactStorage:
             "size": size,
             "sha256": sha256_hash.hexdigest(),
         }
+
+    @staticmethod
+    def delete_artifact_file(artifact: ArtifactORM) -> None:
+        """Удаляет физический файл артефакта."""
+        file_path = settings.BASE_DIR / artifact.storage_path
+        if file_path.exists():
+            file_path.unlink()
+
+    @staticmethod
+    def delete_artifact_files(artifacts: list[ArtifactORM]) -> None:
+        """Удаляет файлы для списка артефактов."""
+        for artifact in artifacts:
+            ArtifactStorage.delete_artifact_file(artifact)

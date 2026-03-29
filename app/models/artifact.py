@@ -21,6 +21,7 @@ class ArtifactORM(Base):
 
     storage_kind: Mapped[str] = mapped_column(String(16), default='local', server_default='local')
     storage_path: Mapped[str] = mapped_column(String(1024), default=settings.artifacts_dir)
+    download_url: Mapped[str] = mapped_column(String(1024))
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 

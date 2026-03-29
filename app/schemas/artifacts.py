@@ -11,6 +11,7 @@ class ArtifactOut(BaseModel):
 
     storage_kind: str = 'local'
     storage_path: str
+    download_url: str = Field(..., min_length=3, max_length=1024)
 
     created_at: datetime
 

@@ -9,7 +9,7 @@ from app.models.distribution_set import DistributionSetORM
 from app.db.session import get_db
 
 
-router = APIRouter(tags=['Distributions & artifacts'])
+router = APIRouter(tags=['Distributions'])
 
 
 @router.post('/distributions', response_model=DistributionSetOut, status_code=status.HTTP_201_CREATED)
