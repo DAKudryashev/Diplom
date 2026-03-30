@@ -133,7 +133,7 @@ async def delete_software_module(software_id: str, db: AsyncSession = Depends(ge
     await db.delete(software)
     await db.commit()
 
-# НЕОБХОДИМО ДОРАБОТАТЬ, ЧТОБЫ ПРИ ВОЗНИКОНВЕНИИ ОШИБОК В ХРАНИЛИЩЕ НЕ ОСТВАЛИСЬ "БЕЗЫМЯННЫЕ ФАЙЛЫ" + S3
+# НЕОБХОДИМО ДОРАБОТАТЬ С S3
 @router.post('/software_modules/{software_id}/artifacts',
              response_model=ArtifactOut,
              status_code=status.HTTP_201_CREATED)
@@ -156,30 +156,32 @@ async def upload_artifact(
         raise HTTPException(status_code=409, detail="Cannot add artifact to locked software module")
 
     artifact_id = uuid.uuid4()
-
+    meta = None
     # Сохранение файла и получение метаданных
     try:
         meta = await ArtifactStorage.save_file(file, str(artifact_id))
+
+        artifact = ArtifactORM(
+            id=artifact_id,
+            filename=meta["original_filename"],
+            size=meta["size"],
+            sha256=meta["sha256"],
+            storage_path=meta['storage_path'],
+            download_url=f'/software_modules/{software_id}/artifacts/{artifact_id}/download',
+            software_module_id=software_id,
+        )
+        db.add(artifact)
+        software.artifacts_count += 1
+        await db.commit()
+        await db.refresh(artifact)
+
+        return ArtifactOut.model_validate(artifact)
+
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"File save error: {e}")
-
-    artifact = ArtifactORM(
-        id=artifact_id,
-        filename=meta["original_filename"],
-        size=meta["size"],
-        sha256=meta["sha256"],
-        storage_path=meta['storage_path'],
-        download_url=f'/software_modules/{software_id}/artifacts/{artifact_id}/download',
-        software_module_id=software_id,
-    )
-    db.add(artifact)
-
-    software.artifacts_count += 1
-
-    await db.commit()
-    await db.refresh(artifact)
-
-    return ArtifactOut.model_validate(artifact)
+        if meta:
+            ArtifactStorage.delete_file_by_path(meta['storage_path'])
+        await db.rollback()
+        raise HTTPException(status_code=500, detail=f"File could not be saved. Error: {e}")
 
 
 @router.get('/software_modules/{software_id}/artifacts', response_model=list[ArtifactOut])

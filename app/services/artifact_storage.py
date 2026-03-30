@@ -42,14 +42,20 @@ class ArtifactStorage:
         }
 
     @staticmethod
-    def delete_artifact_file(artifact: ArtifactORM) -> None:
+    def delete_file_by_path(path: str):
+        file_path = settings.BASE_DIR / Path(path)
+        if file_path.exists():
+            file_path.unlink()
+
+    @staticmethod
+    def delete_artifact_file(artifact: ArtifactORM):
         """Удаляет физический файл артефакта."""
         file_path = settings.BASE_DIR / artifact.storage_path
         if file_path.exists():
             file_path.unlink()
 
     @staticmethod
-    def delete_artifact_files(artifacts: list[ArtifactORM]) -> None:
+    def delete_artifact_files(artifacts: list[ArtifactORM]):
         """Удаляет файлы для списка артефактов."""
         for artifact in artifacts:
             ArtifactStorage.delete_artifact_file(artifact)
