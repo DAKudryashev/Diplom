@@ -2,7 +2,7 @@ from fastapi import FastAPI
 
 from app.core.config import settings
 from app.api.management.targets import router as mngmnt_router
-from app.api.management.distributions import router as distr_router
+from app.api.management.distribution_sets import router as distr_router
 from app.api.management.target_types import router as ttype_router
 from app.api.management.artifacts import router as artif_router
 from app.api.management.software_modules import router as software_router

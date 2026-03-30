@@ -8,6 +8,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
+from app.models.distribution_set_software_module import distribution_set_software_module
 
 
 class DistributionSetORM(Base):
@@ -20,3 +21,8 @@ class DistributionSetORM(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
 
+    software_modules: Mapped[list["SoftwareModuleORM"]] = relationship(
+        "SoftwareModuleORM",
+        secondary=distribution_set_software_module,
+        back_populates="distribution_sets"
+    )

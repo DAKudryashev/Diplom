@@ -37,8 +37,8 @@ async def get_software_modules(db: AsyncSession = Depends(get_db)) -> list[Softw
     """Возвращение списка всех software modules в порядке создания"""
     statement = (
         select(SoftwareModuleORM)
-        .options(selectinload(SoftwareModuleORM.artifacts))
         .order_by(SoftwareModuleORM.created_at.desc())
+        .options(selectinload(SoftwareModuleORM.artifacts))
     )
     res = await db.execute(statement)
     return [SoftwareModuleOut.model_validate(software) for software in res.scalars().all()]

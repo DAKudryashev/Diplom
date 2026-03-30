@@ -10,6 +10,7 @@ from enum import Enum as PyEnum
 
 from app.db.base import Base
 from app.models.artifact import ArtifactORM
+from app.models.distribution_set_software_module import distribution_set_software_module
 
 
 class SoftwareModuleType(str, PyEnum):
@@ -32,4 +33,10 @@ class SoftwareModuleORM(Base):
 
     artifacts: Mapped[list[ArtifactORM]] = relationship(
         "ArtifactORM", back_populates="software_module", cascade="all, delete-orphan"
+    )
+
+    distribution_sets: Mapped[list["DistributionSetORM"]] = relationship(
+        "DistributionSetORM",
+        secondary=distribution_set_software_module,
+        back_populates="software_modules"
     )
