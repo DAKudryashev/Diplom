@@ -1,6 +1,7 @@
 import hashlib
 import os
 from pathlib import Path
+import aiofiles
 from fastapi import UploadFile
 
 from app.core.config import settings
@@ -28,11 +29,17 @@ class ArtifactStorage:
         # Сохраняем файл и вычисляем хеш
         sha256_hash = hashlib.sha256()
         size = 0
-        with open(file_path, "wb") as buffer:
+        async with aiofiles.open(file_path, "wb") as buffer:
             while chunk := await file.read(8192):
-                buffer.write(chunk)
+                await buffer.write(chunk)
                 sha256_hash.update(chunk)
                 size += len(chunk)
+
+        # with open(file_path, "wb") as buffer:
+        #     while chunk := await file.read(8192):
+        #         buffer.write(chunk)
+        #         sha256_hash.update(chunk)
+        #         size += len(chunk)
 
         return {
             "original_filename": safe_original,

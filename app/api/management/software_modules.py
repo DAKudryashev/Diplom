@@ -1,7 +1,7 @@
 from fastapi import APIRouter, status, HTTPException, File, UploadFile, Depends
 import uuid
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, update
+from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from app.schemas.software_modules import SoftwareModuleCreate, SoftwareModuleCreated, SoftwareModuleOut
