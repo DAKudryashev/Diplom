@@ -19,8 +19,8 @@ class ArtifactORM(Base):
     size: Mapped[int]
     sha256: Mapped[str] = mapped_column(String(64), index=True)
 
-    storage_kind: Mapped[str] = mapped_column(String(16), default='local', server_default='local')
-    storage_path: Mapped[str] = mapped_column(String(1024), default=settings.artifacts_dir)
+    storage_kind: Mapped[str] = mapped_column(String(16), default=settings.STORAGE_KIND)
+    storage_path: Mapped[str] = mapped_column(String(1024), default=settings.LOCAL_STORAGE_PATH)
     download_url: Mapped[str] = mapped_column(String(1024))
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

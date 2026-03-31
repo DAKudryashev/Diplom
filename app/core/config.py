@@ -1,5 +1,5 @@
 from pydantic_settings import BaseSettings
-from typing import ClassVar
+from typing import ClassVar, Literal
 from pathlib import Path
 
 
@@ -15,10 +15,22 @@ def find_project_root() -> Path:
 
 class Settings(BaseSettings):
     DATABASE_URL: str
-    # другие настройки (JWT и т.д.)
 
+    # Настройки хранения
+    STORAGE_KIND: ClassVar[Literal["s3","local"]] = 's3'
+
+    # Локальное хранения
     BASE_DIR: ClassVar[Path] = find_project_root()
-    artifacts_dir: ClassVar[str] = './data/artifacts'
+    LOCAL_STORAGE_PATH: ClassVar[str] = './data/artifacts' # От корня проекта
+
+    # S3 storage (Cloud.ru)
+    S3_ENDPOINT_URL: str
+    S3_BUCKET_NAME: str
+    S3_ACCESS_KEY: str
+    S3_SECRET_KEY: str
+    S3_REGION: str
+    S3_PRESIGNED_URL_EXPIRATION: ClassVar[int] = 600  # секунды
+
     app_name: ClassVar[str] = 'HawkBit-Analogue'
 
     class Config:

@@ -9,7 +9,8 @@ from app.models.software_module import SoftwareModuleORM
 from app.db.session import get_db
 from app.schemas.artifacts import ArtifactOut
 from app.models.artifact import ArtifactORM
-from app.services.artifact_storage import ArtifactStorage
+from app.services.artifact_storage import StorageFactory
+from app.core.config import settings
 
 
 router = APIRouter(tags=['Software Modules & Artifacts'])
@@ -127,13 +128,20 @@ async def delete_software_module(software_id: str, db: AsyncSession = Depends(ge
     if not software:
         raise HTTPException(status_code=404, detail="software module not found")
 
-    # Удаление Artifacts из памяти
-    ArtifactStorage.delete_artifact_files(software.artifacts)
+    # Удаление Artifacts
+    storage = StorageFactory.get_storage()
+
+    for artifact in software.artifacts:
+        try:
+            await storage.delete_file(artifact.storage_path)
+        except Exception as e:
+            # Логируем ошибку, не прерывая удаление остальных файлов
+            print(f"Error deleting file {artifact.storage_path}: {e}")
 
     await db.delete(software)
     await db.commit()
 
-# НЕОБХОДИМО ДОРАБОТАТЬ С S3
+
 @router.post('/software_modules/{software_id}/artifacts',
              response_model=ArtifactOut,
              status_code=status.HTTP_201_CREATED)
@@ -142,32 +150,25 @@ async def upload_artifact(
     file: UploadFile = File(...),
     db: AsyncSession = Depends(get_db)
 ) -> ArtifactOut:
-    """
-    Загружает файл и привязывает его к указанному Software Module.
-    """
-    # Проверка существования и состояния Software Module
-    statement = select(SoftwareModuleORM).where(SoftwareModuleORM.id == software_id)
-    result = await db.execute(statement)
-    software = result.scalar_one_or_none()
-
+    software = await db.get(SoftwareModuleORM, software_id)
     if not software:
         raise HTTPException(status_code=404, detail="Software module not found")
     if software.locked:
         raise HTTPException(status_code=409, detail="Cannot add artifact to locked software module")
 
     artifact_id = uuid.uuid4()
+    storage = StorageFactory.get_storage()
     meta = None
-    # Сохранение файла и получение метаданных
     try:
-        meta = await ArtifactStorage.save_file(file, str(artifact_id))
-
+        meta = await storage.save_file(file, str(artifact_id))
         artifact = ArtifactORM(
             id=artifact_id,
             filename=meta["original_filename"],
             size=meta["size"],
             sha256=meta["sha256"],
-            storage_path=meta['storage_path'],
-            download_url=f'/software_modules/{software_id}/artifacts/{artifact_id}/download',
+            storage_kind=settings.STORAGE_KIND,
+            storage_path=meta["storage_path"],
+            download_url=storage.get_download_url(meta["storage_path"]),   # может быть предварительным
             software_module_id=software_id,
         )
         db.add(artifact)
@@ -179,9 +180,9 @@ async def upload_artifact(
 
     except Exception as e:
         if meta:
-            ArtifactStorage.delete_file_by_path(meta['storage_path'])
+            await storage.delete_file(meta["storage_path"])
         await db.rollback()
-        raise HTTPException(status_code=500, detail=f"File could not be saved. Error: {e}")
+        raise HTTPException(status_code=500, detail=f"Upload failed. Error: {e}")
 
 
 @router.get('/software_modules/{software_id}/artifacts', response_model=list[ArtifactOut])
@@ -229,8 +230,11 @@ async def delete_artifact_by_id(software_id: uuid.UUID, artifact_id: uuid.UUID, 
     if not artifact:
         raise HTTPException(status_code=404, detail='Artifact not found or does not assigned to this software module')
 
-    # Удаление из памяти и БД
-    ArtifactStorage.delete_artifact_file(artifact)
+    # Удаление из локального хранилища или S3
+    storage = StorageFactory.get_storage()
+    await storage.delete_file(artifact.storage_path)
+
+    # Удаление из БД
     await db.delete(artifact)
 
     # Декремент количества артефактов у software module
