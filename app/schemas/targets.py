@@ -1,34 +1,51 @@
 from pydantic import BaseModel, Field
+from enum import Enum
 from datetime import datetime
 import uuid
+
+
+class TargetUpdateStatus(str, Enum):
+    UNKNOWN = "unknown"
+    REGISTERED = "registered"
+    IN_SYNC = "in_sync"
+    PENDING = "pending"
+    ERROR = "error"
 
 
 class TargetCreate(BaseModel):
     controller_id: str = Field(..., min_length=1, max_length=128)
     name: str = Field(..., min_length=1, max_length=256)
-    description : str | None = Field(default=None, max_length=256)
+    description : str | None = Field(default=None, max_length=512)
 
 
-class TargetOut(BaseModel):
+class TargetCreated(BaseModel):
     # Для внутреннего использования
     id: uuid.UUID
     # Для внешних API
     controller_id: str
+
     name: str
+
     description: str | None
-    status: str = 'OFFLINE'
-    last_poll: datetime | None = None
-    created_at: datetime
-    last_seen_at: datetime | None
+    address: str | None = Field(default=None, max_length=256, description="Last seen IP address")
+    security_token_hash: str = Field(..., max_length=255, description="Auth token for devices")
+
+    deleted: bool = False
     auto_confirm: bool = False
-    installed_ds_id: uuid.UUID | None = None
-    assigned_ds_id: uuid.UUID | None = None
-    target_type_id: uuid.UUID | None = None
-    # token
+    status: TargetUpdateStatus = TargetUpdateStatus.UNKNOWN
+    last_target_query_date: datetime | None = None
+    installation_date: datetime | None = None
+
+    assigned_distribution_set: uuid.UUID | None = None
+    installed_distribution_set: uuid.UUID | None = None
+    last_poll: datetime | None = None
+
+    created_at: datetime
+    updated_at: datetime | None = None
+
 
     class Config:
         from_attributes = True
 
-# class TargetCreated(TargetOut):
-#     device_token: str = Field(..., description='Returns only once on target creation')
+
 
