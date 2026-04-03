@@ -19,6 +19,9 @@ class TargetCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=256)
     description : str | None = Field(default=None, max_length=512)
 
+class TargetUpdate(TargetCreate):
+    pass
+
 
 class TargetCreated(BaseModel):
     # Для внутреннего использования
@@ -49,7 +52,11 @@ class TargetCreated(BaseModel):
         from_attributes = True
 
 
-class AutoconfirmPatch(BaseModel):
+class TargetOut(TargetCreated):
+    pass
+
+
+class AutoconfirmStatus(BaseModel):
     auto_confirm: bool
 
 

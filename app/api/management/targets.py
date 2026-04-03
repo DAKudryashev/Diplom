@@ -4,9 +4,9 @@ from datetime import datetime, timezone
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, update
 from sqlalchemy.orm import selectinload
-from starlette.status import HTTP_200_OK
 
-from app.schemas.targets import TargetCreate, TargetCreated, AutoconfirmPatch, TargetAutoconfirm, AssignedDSPut
+from app.schemas.targets import (TargetCreate, TargetCreated, AutoconfirmStatus,
+                                 TargetAutoconfirm, AssignedDSPut, TargetUpdate)
 from app.db.session import get_db
 from app.models.target import TargetORM, TargetUpdateStatus
 from app.models.distribution_set import DistributionSetORM
@@ -48,6 +48,31 @@ async def create_target(payload: TargetCreate, db: AsyncSession = Depends(get_db
         raise e
 
 
+@router.put('/{controller_id}', response_model=TargetCreated, status_code=status.HTTP_200_OK)
+async def update_target(controller_id: str,
+                        payload: TargetUpdate,
+                        db: AsyncSession = Depends(get_db)
+                        ) -> TargetCreated:
+    """Обновить параметры устройства"""
+    statement = select(TargetORM).where(
+        TargetORM.controller_id == controller_id,
+        TargetORM.deleted == False
+    )
+    result = await db.execute(statement)
+    target = result.scalar_one_or_none()
+    if not target:
+        raise HTTPException(status_code=404, detail="Target not found")
+
+    # Обновляем переданные not_null поля
+    update_data = payload.model_dump(exclude_unset=True)
+    for key, value in update_data.items():
+        setattr(target, key, value)
+
+    target.updated_at = datetime.now(timezone.utc)
+    await db.commit()
+    await db.refresh(target)
+    return TargetCreated.model_validate(target)
+
 @router.get('', response_model=list[TargetCreated])
 async def get_targets(db: AsyncSession = Depends(get_db)) -> list[TargetCreated]:
     """
@@ -62,7 +87,7 @@ async def get_targets(db: AsyncSession = Depends(get_db)) -> list[TargetCreated]
                  )
         .order_by(TargetORM.created_at.desc())
     )
-    res = await db.execute(select(TargetORM).order_by(TargetORM.created_at.desc()))
+    res = await db.execute(statement)
     return [TargetCreated.model_validate(x) for x in res.scalars().all()]
 
 
@@ -167,11 +192,8 @@ async def assign_ds_to_target(controller_id: str,
     return TargetCreated.model_validate(target)
 
 
-@router.delete('/{controller_id}/unassignDS/{distribution_id}', status_code=status.HTTP_204_NO_CONTENT)
-async def assign_ds_to_target(controller_id: str,
-                              distribution_id: uuid.UUID,
-                              db: AsyncSession = Depends(get_db)
-                              ):
+@router.delete('/{controller_id}/assignedDS', status_code=status.HTTP_204_NO_CONTENT)
+async def assign_ds_to_target(controller_id: str, db: AsyncSession = Depends(get_db)):
     """Удаляет назначение DS на устройство"""
     statement = select(TargetORM).where(
         TargetORM.controller_id == controller_id,
@@ -181,18 +203,38 @@ async def assign_ds_to_target(controller_id: str,
     target = res.scalar_one_or_none()
     if not target:
         raise HTTPException(status_code=404, detail="Target not found")
-    if target.assigned_distribution_set_id != distribution_id:
-        raise HTTPException(status_code=404, detail="Wrong distribution ID or it was not assigned to this target")
+    if not target.assigned_distribution_set_id:
+        raise HTTPException(status_code=404, detail="There is no assigned Distribution Set to this Target")
+
+    # # Отменяем активные действия
+    # await db.execute(
+    #     update(ActionORM)
+    #     .where(ActionORM.target_id == target.id, ActionORM.status.in_(['PENDING', 'RUNNING']))
+    #     .values(status='CANCELLED')
+    # )
 
     target.assigned_distribution_set_id = None
+    target.update_status = TargetUpdateStatus.UNKNOWN
 
     await db.commit()
     await db.refresh(target)
 
 
-@router.patch('/{controller_id}/auto_confirm', status_code=HTTP_200_OK)
+@router.get('/{controller_id}/auto_confirm', response_model=AutoconfirmStatus)
+async def get_auto_confirm(controller_id: str, db: AsyncSession = Depends(get_db)) -> AutoconfirmStatus:
+    """Возвращает текущее значение AutoConfirm"""
+    res = await db.execute(select(TargetORM).where(TargetORM.controller_id==controller_id,
+                                                   TargetORM.deleted == False))
+    target = res.scalar_one_or_none()
+    if not target:
+        raise HTTPException(status_code=404, detail="Target not found")
+
+    return AutoconfirmStatus(auto_confirm=target.auto_confirm)
+
+
+@router.patch('/{controller_id}/auto_confirm', status_code=status.HTTP_200_OK)
 async def change_auto_confirm(controller_id: str,
-                              patch: AutoconfirmPatch,
+                              patch: AutoconfirmStatus,
                               db: AsyncSession = Depends(get_db)
                               ) -> TargetAutoconfirm:
     statement = select(TargetORM).where(
@@ -208,3 +250,4 @@ async def change_auto_confirm(controller_id: str,
     await db.refresh(target)
 
     return TargetAutoconfirm(controller_id=controller_id, auto_confirm=patch.auto_confirm)
+
