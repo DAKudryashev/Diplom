@@ -1,62 +1,210 @@
-from fastapi import APIRouter, status, HTTPException, Response, Depends
+from fastapi import APIRouter, status, HTTPException, Depends
 import uuid
+from datetime import datetime, timezone
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import select, update
+from sqlalchemy.orm import selectinload
+from starlette.status import HTTP_200_OK
 
-from app.schemas.targets import TargetCreate, TargetOut #, TargetCreated
+from app.schemas.targets import TargetCreate, TargetCreated, AutoconfirmPatch, TargetAutoconfirm, AssignedDSPut
 from app.db.session import get_db
-from app.models.target import TargetORM
+from app.models.target import TargetORM, TargetUpdateStatus
+from app.models.distribution_set import DistributionSetORM
+from app.core.security import generate_device_token, hash_token
 
-router = APIRouter(tags=['Targets'])
+
+router = APIRouter(tags=['Targets'], prefix='/rest/v1/targets')
 
 
-@router.post('/targets', response_model=TargetOut, status_code=status.HTTP_201_CREATED)
-async def create_target(payload: TargetCreate, db: AsyncSession = Depends(get_db)) -> TargetOut:
+@router.post('', response_model=TargetCreated, status_code=status.HTTP_201_CREATED)
+async def create_target(payload: TargetCreate, db: AsyncSession = Depends(get_db)) -> TargetCreated:
     """Создание девайса"""
     # Проверка: существует ли устройство с таким controller_id
-    res = await db.execute(select(TargetORM).where(TargetORM.controller_id==payload.controller_id))
-    if res.scalar_one_or_none():
-        raise HTTPException(status_code=409, detail='controller_id already exists')
+    try:
+        res = await db.execute(select(TargetORM).where(TargetORM.controller_id==payload.controller_id))
+        if res.scalar_one_or_none():
+            raise HTTPException(status_code=409, detail='controller_id already exists')
 
-    # Создание устройства
-    target = TargetORM(
-        controller_id=payload.controller_id,
-        name=payload.name,
-        description=payload.description
+        device_token = generate_device_token()
+        # ПРОДУМАТЬ ЛОГИКУ ВЫДАЧИ ТОКЕНА
+        #device_token=hash_token(device_token)
+
+        # Создание устройства
+        target = TargetORM(
+            controller_id=payload.controller_id,
+            name=payload.name,
+            description=payload.description,
+            security_token_hash=device_token
+        )
+
+        # Добавление в БД
+        db.add(target)
+        await db.commit()
+        await db.refresh(target)
+
+        return TargetCreated.model_validate(target)
+
+    except Exception as e:
+        raise e
+
+
+@router.get('', response_model=list[TargetCreated])
+async def get_targets(db: AsyncSession = Depends(get_db)) -> list[TargetCreated]:
+    """
+    Возвращение списка всех целевых устройств в порядке создания
+    (исключая мягко удаленные)
+    """
+    statement = (
+        select(TargetORM)
+        .where(TargetORM.deleted==False)
+        .options(selectinload(TargetORM.assigned_distribution_set),
+                 selectinload(TargetORM.installed_distribution_set)
+                 )
+        .order_by(TargetORM.created_at.desc())
     )
-
-    # Добавление в БД
-    db.add(target)
-    await db.commit()
-    await db.refresh(target)
-
-    return TargetOut.model_validate(target)
-
-
-@router.get('/targets', response_model=list[TargetOut])
-async def get_targets(db: AsyncSession = Depends(get_db)) -> list[TargetOut]:
-    """Возвращение списка всех девайсов в порядке создания"""
     res = await db.execute(select(TargetORM).order_by(TargetORM.created_at.desc()))
-    return [TargetOut.model_validate(x) for x in res.scalars().all()]
+    return [TargetCreated.model_validate(x) for x in res.scalars().all()]
 
 
-@router.get('/targets/{controller_id}', response_model=TargetOut)
-async def get_target_by_id(controller_id: str, db: AsyncSession = Depends(get_db)) -> TargetOut:
+@router.get('/{controller_id}', response_model=TargetCreated)
+async def get_target_by_id(controller_id: str, db: AsyncSession = Depends(get_db)) -> TargetCreated:
     """Получение девайса по controller_ID"""
-    res = await db.execute(select(TargetORM).where(TargetORM.controller_id==controller_id))
+    statement = (
+        select(TargetORM)
+        .where(TargetORM.controller_id == controller_id,
+               TargetORM.deleted==False
+               )
+        .options(selectinload(TargetORM.assigned_distribution_set),
+                 selectinload(TargetORM.installed_distribution_set)
+                 )
+    )
+    res = await db.execute(statement)
     target = res.scalar_one_or_none()
     if not target:
         raise HTTPException(status_code=404, detail='Target not found')
-    return TargetOut.model_validate(target)
+    return TargetCreated.model_validate(target)
 
 
-@router.delete('/targets/{controller_id}', status_code=status.HTTP_204_NO_CONTENT)
-async def delete_target(controller_id: str, db: AsyncSession = Depends(get_db)):
-    """Удаление девайса по controller_ID"""
-    res = await db.execute(select(TargetORM).where(TargetORM.controller_id==controller_id))
-    target = res.scalar_one_or_none()
+@router.delete('/{controller_id}', status_code=status.HTTP_204_NO_CONTENT)
+async def delete_target(controller_id: str, soft : bool = False, db: AsyncSession = Depends(get_db)):
+    """Удаление устройства по controller_ID"""
+    statement = select(TargetORM).where(
+        TargetORM.controller_id == controller_id,
+        TargetORM.deleted == False
+    )
+    result = await db.execute(statement)
+    target = result.scalar_one_or_none()
+    if not target:
+        raise HTTPException(404, "Target not found")
+
+    if soft:
+        # Мягкое удаление
+        target.deleted = True
+        target.assigned_distribution_set_id = None
+        target.update_status = TargetUpdateStatus.UNKNOWN
+        # Отмена активных действий
+        # await db.execute(
+        #     update(ActionORM)
+        #     .where(ActionORM.target_id == target.id, ActionORM.status.in_(['PENDING', 'RUNNING']))
+        #     .values(status='CANCELLED')
+        # )
+    else:
+        # Жёсткое удаление (каскадное удаление связей)
+        await db.delete(target)
+
+    await db.commit()
+
+
+@router.put('/{controller_id}/assignedDS',
+             status_code=status.HTTP_200_OK,
+             response_model=TargetCreated
+             )
+async def assign_ds_to_target(controller_id: str,
+                              payload: AssignedDSPut,
+                              db: AsyncSession = Depends(get_db)
+                              ) -> TargetCreated:
+    """Назначает DS на устройство"""
+    statement = select(TargetORM).where(
+        TargetORM.controller_id == controller_id,
+        TargetORM.deleted == False
+    )
+    result = await db.execute(statement)
+    target = result.scalar_one_or_none()
     if not target:
         raise HTTPException(status_code=404, detail="Target not found")
 
-    await db.delete(target)
+    statement = select(DistributionSetORM).where(
+        DistributionSetORM.id == payload.distribution_id,
+    )
+    res = await db.execute(statement)
+    distribution_set = res.scalar_one_or_none()
+    if not distribution_set:
+        raise HTTPException(status_code=404, detail="Distribution set not found")
+
+    # Проверка повторного назначения
+    if target.assigned_distribution_set_id == payload.distribution_id:
+        raise HTTPException(status_code=409, detail="Distribution set already assigned to this target")
+
+    # Action для установки DS
+    # action = ActionORM(
+    #     target_id=target.id,
+    #     distribution_set_id=distribution_id,
+    #     status="PENDING",
+    #     type="SOFT",
+    #     confirmation_required=not target.auto_confirm,
+    #     created_at=datetime.now(timezone.utc)
+    # )
+    # db.add(action)
+
+    # Обновление состояния устройства
+    target.assigned_distribution_set_id = payload.distribution_id
+    target.update_status = TargetUpdateStatus.PENDING
+    target.updated_at = datetime.now(timezone.utc)
+
     await db.commit()
+    await db.refresh(target)
+
+    return TargetCreated.model_validate(target)
+
+
+@router.delete('/{controller_id}/unassignDS/{distribution_id}', status_code=status.HTTP_204_NO_CONTENT)
+async def assign_ds_to_target(controller_id: str,
+                              distribution_id: uuid.UUID,
+                              db: AsyncSession = Depends(get_db)
+                              ):
+    """Удаляет назначение DS на устройство"""
+    statement = select(TargetORM).where(
+        TargetORM.controller_id == controller_id,
+        TargetORM.deleted == False
+    )
+    res = await db.execute(statement)
+    target = res.scalar_one_or_none()
+    if not target:
+        raise HTTPException(status_code=404, detail="Target not found")
+    if target.assigned_distribution_set_id != distribution_id:
+        raise HTTPException(status_code=404, detail="Wrong distribution ID or it was not assigned to this target")
+
+    target.assigned_distribution_set_id = None
+
+    await db.commit()
+    await db.refresh(target)
+
+
+@router.patch('/{controller_id}/auto_confirm', status_code=HTTP_200_OK)
+async def change_auto_confirm(controller_id: str,
+                              patch: AutoconfirmPatch,
+                              db: AsyncSession = Depends(get_db)
+                              ) -> TargetAutoconfirm:
+    statement = select(TargetORM).where(
+        TargetORM.controller_id == controller_id,
+        TargetORM.deleted == False
+    )
+    res = await db.execute(statement)
+    target = res.scalar_one_or_none()
+    if not target:
+        raise HTTPException(status_code=404, detail="Target not found")
+    target.auto_confirm = patch.auto_confirm
+    await db.commit()
+    await db.refresh(target)
+
+    return TargetAutoconfirm(controller_id=controller_id, auto_confirm=patch.auto_confirm)

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from enum import Enum
+from enum import Enum as PyEnum
 from typing import Optional
 
 from sqlalchemy import DateTime, String, func, Boolean, ForeignKey, Enum as SQLEnum, Index
@@ -12,47 +12,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 
 
-# class TargetORM(Base):
-#     __tablename__ = "targets"
-#
-#     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-#
-#     controller_id: Mapped[str] = mapped_column(String(128), unique=True, index=True)
-#     name: Mapped[str] = mapped_column(String(256))
-#     description: Mapped[str | None] = mapped_column(String(256), nullable=True)
-#
-#     satus: Mapped[str] = mapped_column(String(16), default='OFFLINE')
-#     last_poll: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-#     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-#     last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-#     auto_confirm: Mapped[bool] = mapped_column(Boolean, default=False)
-#     installed_ds_id: Mapped[uuid.UUID | None] = mapped_column(
-#         UUID(as_uuid=True),
-#         ForeignKey('distribution_sets.id', ondelete='SET NULL'),
-#         nullable=True,
-#         default=None
-#     )
-#     assigned_ds_id: Mapped[uuid.UUID | None] = mapped_column(
-#         UUID(as_uuid=True),
-#         ForeignKey('distribution_sets.id', ondelete='SET NULL'),
-#         nullable=True,
-#         default=None
-#     )
-#     target_type_id: Mapped[uuid.UUID | None] = mapped_column(
-#         UUID(as_uuid=True),
-#         ForeignKey('target_types.id', ondelete='SET NULL'),
-#         nullable=True,
-#         default=None
-#     )
-#
-#     # Store only token hash (never plaintext token)
-#     # token_hash: Mapped[str] = mapped_column(String(255))
-#
-#
-#     # assignments: Mapped[list["Assignment"]] = relationship(back_populates="target")
-
-
-class TargetUpdateStatus(str, Enum):
+class TargetUpdateStatus(str, PyEnum):
     UNKNOWN = "unknown" # Устройство создано (например, через API), но ещё ни разу не связалось с сервером.
     REGISTERED = "registered" # Устройство зарегистрировано (первый опрос), но Distribution Set не назначен.
     IN_SYNC = "in_sync" # Назначенный Distribution Set установлен и синхронизирован.
@@ -79,8 +39,15 @@ class TargetORM(Base):
     # Состояние
     deleted: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, index=True)
     auto_confirm: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # update_status: Mapped[TargetUpdateStatus] = mapped_column(
+    #     SQLEnum(TargetUpdateStatus),
+    #     nullable=False,
+    #     default=TargetUpdateStatus.UNKNOWN
+    # )
     update_status: Mapped[TargetUpdateStatus] = mapped_column(
-        SQLEnum(TargetUpdateStatus), nullable=False, default=TargetUpdateStatus.UNKNOWN
+        SQLEnum(TargetUpdateStatus, values_callable=lambda enum: [e.value for e in enum], create_constraint=False),
+        nullable=False,
+        default=TargetUpdateStatus.UNKNOWN
     )
     last_target_query_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     installation_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

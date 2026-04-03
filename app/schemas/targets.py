@@ -3,6 +3,8 @@ from enum import Enum
 from datetime import datetime
 import uuid
 
+from app.schemas.distribution_sets import DistributionSetOut
+
 
 class TargetUpdateStatus(str, Enum):
     UNKNOWN = "unknown"
@@ -32,13 +34,12 @@ class TargetCreated(BaseModel):
 
     deleted: bool = False
     auto_confirm: bool = False
-    status: TargetUpdateStatus = TargetUpdateStatus.UNKNOWN
+    update_status: TargetUpdateStatus
     last_target_query_date: datetime | None = None
     installation_date: datetime | None = None
 
-    assigned_distribution_set: uuid.UUID | None = None
-    installed_distribution_set: uuid.UUID | None = None
-    last_poll: datetime | None = None
+    assigned_distribution_set_id: uuid.UUID | None = None
+    installed_distribution_set_id: uuid.UUID | None = None
 
     created_at: datetime
     updated_at: datetime | None = None
@@ -48,4 +49,13 @@ class TargetCreated(BaseModel):
         from_attributes = True
 
 
+class AutoconfirmPatch(BaseModel):
+    auto_confirm: bool
 
+
+class TargetAutoconfirm(BaseModel):
+    controller_id: str
+    auto_confirm: bool
+
+class AssignedDSPut(BaseModel):
+    distribution_id: uuid.UUID

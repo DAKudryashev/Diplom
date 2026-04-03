@@ -26,3 +26,14 @@ class DistributionSetORM(Base):
         secondary=distribution_set_software_module,
         back_populates="distribution_sets"
     )
+    targets_assigned: Mapped[list["TargetORM"]] = relationship(
+        "TargetORM",
+        foreign_keys="[TargetORM.assigned_distribution_set_id]",
+        back_populates="assigned_distribution_set"
+    )
+    targets_installed: Mapped[list["TargetORM"]] = relationship(
+        "TargetORM",
+        foreign_keys="[TargetORM.installed_distribution_set_id]",
+        back_populates="installed_distribution_set"
+    )
+
