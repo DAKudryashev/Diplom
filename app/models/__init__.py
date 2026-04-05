@@ -3,6 +3,7 @@ from app.models.target_type import TargetTypeORM
 from app.models.distribution_set import DistributionSetORM
 from app.models.artifact import ArtifactORM
 from app.models.software_module import SoftwareModuleORM
+from app.models.action import ActionORM
 
 
 __all__ = [
@@ -10,5 +11,6 @@ __all__ = [
     "TargetTypeORM",
     "DistributionSetORM",
     "ArtifactORM",
-    "SoftwareModuleORM"
+    "SoftwareModuleORM",
+    "ActionORM"
 ]

@@ -36,4 +36,5 @@ class DistributionSetORM(Base):
         foreign_keys="[TargetORM.installed_distribution_set_id]",
         back_populates="installed_distribution_set"
     )
+    actions: Mapped[list["ActionORM"]] = relationship("ActionORM", back_populates="distribution_set")
 

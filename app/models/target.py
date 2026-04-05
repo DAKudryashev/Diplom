@@ -39,11 +39,6 @@ class TargetORM(Base):
     # Состояние
     deleted: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, index=True)
     auto_confirm: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-    # update_status: Mapped[TargetUpdateStatus] = mapped_column(
-    #     SQLEnum(TargetUpdateStatus),
-    #     nullable=False,
-    #     default=TargetUpdateStatus.UNKNOWN
-    # )
     update_status: Mapped[TargetUpdateStatus] = mapped_column(
         SQLEnum(TargetUpdateStatus, values_callable=lambda enum: [e.value for e in enum], create_constraint=False),
         nullable=False,
@@ -86,10 +81,11 @@ class TargetORM(Base):
     # tags: Mapped[list[TargetTagORM]] = relationship(
     #     "TargetTagORM", secondary=target_tag_association, back_populates="targets"
     # )
+
     # Действия, связанные с этим устройством
-    # actions: Mapped[list[ActionORM]] = relationship(
-    #     "ActionORM", back_populates="target", cascade="all, delete-orphan"
-    # )
+    actions: Mapped[list["ActionORM"]] = relationship(
+        "ActionORM", back_populates="target", cascade="all, delete-orphan"
+    )
 
     # Аудит
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

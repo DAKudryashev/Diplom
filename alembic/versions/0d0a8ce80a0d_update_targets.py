@@ -82,4 +82,5 @@ def downgrade() -> None:
     op.drop_column('targets', 'deleted')
     op.drop_column('targets', 'security_token_hash')
     op.drop_column('targets', 'address')
+    op.execute("DROP TYPE IF EXISTS targetupdatestatus")
     # ### end Alembic commands ###

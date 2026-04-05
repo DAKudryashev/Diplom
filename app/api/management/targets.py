@@ -10,6 +10,7 @@ from app.schemas.targets import (TargetCreate, TargetCreated, AutoconfirmStatus,
 from app.db.session import get_db
 from app.models.target import TargetORM, TargetUpdateStatus
 from app.models.distribution_set import DistributionSetORM
+from app.models.action import ActionORM, ActionStatus, ActionType
 from app.core.security import generate_device_token, hash_token
 
 
@@ -54,6 +55,16 @@ async def update_target(controller_id: str,
                         db: AsyncSession = Depends(get_db)
                         ) -> TargetCreated:
     """Обновить параметры устройства"""
+    if payload.controller_id:
+        statement = select(TargetORM).where(
+            TargetORM.controller_id == payload.controller_id,
+            TargetORM.deleted == False
+        )
+        result = await db.execute(statement)
+        target = result.scalar_one_or_none()
+        if target:
+            raise HTTPException(status_code=409, detail="Target with such controller_id already exists")
+
     statement = select(TargetORM).where(
         TargetORM.controller_id == controller_id,
         TargetORM.deleted == False
@@ -112,7 +123,7 @@ async def get_target_by_id(controller_id: str, db: AsyncSession = Depends(get_db
 
 @router.delete('/{controller_id}', status_code=status.HTTP_204_NO_CONTENT)
 async def delete_target(controller_id: str, soft : bool = False, db: AsyncSession = Depends(get_db)):
-    """Удаление устройства по controller_ID"""
+    """Удаление девайса по controller_ID"""
     statement = select(TargetORM).where(
         TargetORM.controller_id == controller_id,
         TargetORM.deleted == False
@@ -128,11 +139,12 @@ async def delete_target(controller_id: str, soft : bool = False, db: AsyncSessio
         target.assigned_distribution_set_id = None
         target.update_status = TargetUpdateStatus.UNKNOWN
         # Отмена активных действий
-        # await db.execute(
-        #     update(ActionORM)
-        #     .where(ActionORM.target_id == target.id, ActionORM.status.in_(['PENDING', 'RUNNING']))
-        #     .values(status='CANCELLED')
-        # )
+        await db.execute(
+            update(ActionORM)
+            .where(ActionORM.target_id == target.id,
+                   ActionORM.status.in_([ActionStatus.PENDING, ActionStatus.RUNNING]))
+            .values(status=ActionStatus.CANCELLED)
+        )
     else:
         # Жёсткое удаление (каскадное удаление связей)
         await db.delete(target)
@@ -171,15 +183,15 @@ async def assign_ds_to_target(controller_id: str,
         raise HTTPException(status_code=409, detail="Distribution set already assigned to this target")
 
     # Action для установки DS
-    # action = ActionORM(
-    #     target_id=target.id,
-    #     distribution_set_id=distribution_id,
-    #     status="PENDING",
-    #     type="SOFT",
-    #     confirmation_required=not target.auto_confirm,
-    #     created_at=datetime.now(timezone.utc)
-    # )
-    # db.add(action)
+    action = ActionORM(
+        target_id=target.id,
+        distribution_set_id=payload.distribution_id,
+        status=ActionStatus.PENDING,
+        type=ActionType.SOFT,
+        confirmation_required=not target.auto_confirm,
+        created_at=datetime.now(timezone.utc)
+    )
+    db.add(action)
 
     # Обновление состояния устройства
     target.assigned_distribution_set_id = payload.distribution_id
@@ -206,12 +218,13 @@ async def assign_ds_to_target(controller_id: str, db: AsyncSession = Depends(get
     if not target.assigned_distribution_set_id:
         raise HTTPException(status_code=404, detail="There is no assigned Distribution Set to this Target")
 
-    # # Отменяем активные действия
-    # await db.execute(
-    #     update(ActionORM)
-    #     .where(ActionORM.target_id == target.id, ActionORM.status.in_(['PENDING', 'RUNNING']))
-    #     .values(status='CANCELLED')
-    # )
+    # Отменяем активные действия
+    await db.execute(
+        update(ActionORM)
+        .where(ActionORM.target_id == target.id,
+               ActionORM.status.in_([ActionStatus.PENDING, ActionStatus.RUNNING]))
+        .values(status=ActionStatus.CANCELLED)
+    )
 
     target.assigned_distribution_set_id = None
     target.update_status = TargetUpdateStatus.UNKNOWN

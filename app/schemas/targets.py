@@ -19,8 +19,11 @@ class TargetCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=256)
     description : str | None = Field(default=None, max_length=512)
 
+
 class TargetUpdate(TargetCreate):
-    pass
+    controller_id: str | None = Field(default=None, min_length=1, max_length=128)
+    name: str | None = Field(default=None, min_length=1, max_length=256)
+    description: str | None = Field(default=None, max_length=512)
 
 
 class TargetCreated(BaseModel):
