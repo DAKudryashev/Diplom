@@ -1,5 +1,4 @@
 from fastapi import APIRouter, status, HTTPException, Depends
-import uuid
 from datetime import datetime, timezone
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, update
@@ -19,7 +18,7 @@ router = APIRouter(tags=['Targets'], prefix='/rest/v1/targets')
 
 @router.post('', response_model=TargetCreated, status_code=status.HTTP_201_CREATED)
 async def create_target(payload: TargetCreate, db: AsyncSession = Depends(get_db)) -> TargetCreated:
-    """Создание девайса"""
+    """Создает целевое устройство (Target)."""
     # Проверка: существует ли устройство с таким controller_id
     try:
         res = await db.execute(select(TargetORM).where(TargetORM.controller_id==payload.controller_id))
@@ -54,7 +53,7 @@ async def update_target(controller_id: str,
                         payload: TargetUpdate,
                         db: AsyncSession = Depends(get_db)
                         ) -> TargetCreated:
-    """Обновить параметры устройства"""
+    """Обновляет параметры Target."""
     if payload.controller_id:
         statement = select(TargetORM).where(
             TargetORM.controller_id == payload.controller_id,
@@ -84,11 +83,12 @@ async def update_target(controller_id: str,
     await db.refresh(target)
     return TargetCreated.model_validate(target)
 
+
 @router.get('', response_model=list[TargetCreated])
 async def get_targets(db: AsyncSession = Depends(get_db)) -> list[TargetCreated]:
     """
-    Возвращение списка всех целевых устройств в порядке создания
-    (исключая мягко удаленные)
+    Возвращает список всех целевых устройств в порядке создания
+    (исключая мягко удаленные).
     """
     statement = (
         select(TargetORM)
@@ -104,7 +104,7 @@ async def get_targets(db: AsyncSession = Depends(get_db)) -> list[TargetCreated]
 
 @router.get('/{controller_id}', response_model=TargetCreated)
 async def get_target_by_id(controller_id: str, db: AsyncSession = Depends(get_db)) -> TargetCreated:
-    """Получение девайса по controller_ID"""
+    """Возвращает девайс по controller_ID."""
     statement = (
         select(TargetORM)
         .where(TargetORM.controller_id == controller_id,
@@ -123,7 +123,10 @@ async def get_target_by_id(controller_id: str, db: AsyncSession = Depends(get_db
 
 @router.delete('/{controller_id}', status_code=status.HTTP_204_NO_CONTENT)
 async def delete_target(controller_id: str, soft : bool = False, db: AsyncSession = Depends(get_db)):
-    """Удаление девайса по controller_ID"""
+    """
+    Удаляет девайс по controller_ID (soft=true - оставит запись в БД, Actions отменяются;
+    soft=false|null - полностью удалит устройство со всеми связанными Actions).
+    """
     statement = select(TargetORM).where(
         TargetORM.controller_id == controller_id,
         TargetORM.deleted == False
@@ -160,7 +163,8 @@ async def assign_ds_to_target(controller_id: str,
                               payload: AssignedDSPut,
                               db: AsyncSession = Depends(get_db)
                               ) -> TargetCreated:
-    """Назначает DS на устройство"""
+    """Назначает Distribution Set на целевое устройство (Target).
+    Distribution Set и все назначенные на него Software Modules блокируются."""
     statement = select(TargetORM).where(
         TargetORM.controller_id == controller_id,
         TargetORM.deleted == False
@@ -170,9 +174,11 @@ async def assign_ds_to_target(controller_id: str,
     if not target:
         raise HTTPException(status_code=404, detail="Target not found")
 
-    statement = select(DistributionSetORM).where(
-        DistributionSetORM.id == payload.distribution_id,
-    )
+    statement = (select(DistributionSetORM)
+                 .where(DistributionSetORM.id == payload.distribution_id,
+                        DistributionSetORM.deleted == False)
+                 .options(selectinload(DistributionSetORM.software_modules))
+                 )
     res = await db.execute(statement)
     distribution_set = res.scalar_one_or_none()
     if not distribution_set:
@@ -186,12 +192,21 @@ async def assign_ds_to_target(controller_id: str,
     action = ActionORM(
         target_id=target.id,
         distribution_set_id=payload.distribution_id,
-        status=ActionStatus.PENDING,
+        status=ActionStatus.PENDING if target.auto_confirm else ActionStatus.WAITING_FOR_CONFIRMATION,
         type=ActionType.SOFT,
         confirmation_required=not target.auto_confirm,
         created_at=datetime.now(timezone.utc)
     )
     db.add(action)
+
+    # Блокируем Distribution Set и все его Software Modules
+    if not distribution_set.locked:
+        distribution_set.locked = True
+        distribution_set.updated_at = datetime.now(timezone.utc)
+        for sw in distribution_set.software_modules:
+            if not sw.locked:
+                sw.updated_at = datetime.now(timezone.utc)
+                sw.locked = True
 
     # Обновление состояния устройства
     target.assigned_distribution_set_id = payload.distribution_id
@@ -206,7 +221,7 @@ async def assign_ds_to_target(controller_id: str,
 
 @router.delete('/{controller_id}/assignedDS', status_code=status.HTTP_204_NO_CONTENT)
 async def assign_ds_to_target(controller_id: str, db: AsyncSession = Depends(get_db)):
-    """Удаляет назначение DS на устройство"""
+    """Удаляет назначение Distribution Set на устройство."""
     statement = select(TargetORM).where(
         TargetORM.controller_id == controller_id,
         TargetORM.deleted == False
@@ -222,12 +237,15 @@ async def assign_ds_to_target(controller_id: str, db: AsyncSession = Depends(get
     await db.execute(
         update(ActionORM)
         .where(ActionORM.target_id == target.id,
-               ActionORM.status.in_([ActionStatus.PENDING, ActionStatus.RUNNING]))
+               ActionORM.status.in_([ActionStatus.PENDING,
+                                     ActionStatus.RUNNING,
+                                     ActionStatus.WAITING_FOR_CONFIRMATION]))
         .values(status=ActionStatus.CANCELLED)
     )
 
     target.assigned_distribution_set_id = None
     target.update_status = TargetUpdateStatus.UNKNOWN
+    target.updated_at = datetime.now(timezone.utc)
 
     await db.commit()
     await db.refresh(target)
@@ -235,7 +253,7 @@ async def assign_ds_to_target(controller_id: str, db: AsyncSession = Depends(get
 
 @router.get('/{controller_id}/auto_confirm', response_model=AutoconfirmStatus)
 async def get_auto_confirm(controller_id: str, db: AsyncSession = Depends(get_db)) -> AutoconfirmStatus:
-    """Возвращает текущее значение AutoConfirm"""
+    """Возвращает текущее значение AutoConfirm статуса на устройстве."""
     res = await db.execute(select(TargetORM).where(TargetORM.controller_id==controller_id,
                                                    TargetORM.deleted == False))
     target = res.scalar_one_or_none()
@@ -250,6 +268,7 @@ async def change_auto_confirm(controller_id: str,
                               patch: AutoconfirmStatus,
                               db: AsyncSession = Depends(get_db)
                               ) -> TargetAutoconfirm:
+    """Обновляет значение AutoConfirm статуса на устройстве."""
     statement = select(TargetORM).where(
         TargetORM.controller_id == controller_id,
         TargetORM.deleted == False
@@ -259,6 +278,7 @@ async def change_auto_confirm(controller_id: str,
     if not target:
         raise HTTPException(status_code=404, detail="Target not found")
     target.auto_confirm = patch.auto_confirm
+    target.updated_at = datetime.now(timezone.utc)
     await db.commit()
     await db.refresh(target)
 
