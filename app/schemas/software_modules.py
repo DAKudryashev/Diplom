@@ -17,6 +17,13 @@ class SoftwareModuleCreate(BaseModel):
     type: SoftwareModuleType
     description: str | None = Field(default=None, max_length=256)
 
+
+class SoftwareModuleUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=256)
+    version: str | None = Field(default=None, min_length=1, max_length=64)
+    description: str | None = Field(default=None, max_length=256)
+
+
 class SoftwareModuleCreated(BaseModel):
     id: uuid.UUID
     name: str
