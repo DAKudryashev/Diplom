@@ -132,7 +132,7 @@ async def unlock_distribution_set(distribution_id: uuid.UUID, db: AsyncSession =
     if result.first():
         raise HTTPException(
             status_code=409,
-            detail="Cannot unlock: distribution set is still assigned to some targets"
+            detail="Cannot unlock: Distribution Set is still assigned to some Targets"
         )
 
     distribution.updated_at = datetime.now(timezone.utc)

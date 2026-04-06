@@ -5,11 +5,13 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import selectinload
 
 from app.schemas.targets import (TargetCreate, TargetCreated, AutoconfirmStatus,
-                                 TargetAutoconfirm, AssignedDSPut, TargetUpdate)
+                                 TargetAutoconfirm, AssignedDSPut, TargetUpdate, AssignedTType)
+from app.schemas.target_types import TargetTypeOut
 from app.db.session import get_db
 from app.models.target import TargetORM, TargetUpdateStatus
 from app.models.distribution_set import DistributionSetORM
 from app.models.action import ActionORM, ActionStatus, ActionType
+from app.models.target_type import TargetTypeORM
 from app.core.security import generate_device_token, hash_token
 
 
@@ -155,6 +157,102 @@ async def delete_target(controller_id: str, soft : bool = False, db: AsyncSessio
     await db.commit()
 
 
+@router.put('/{controller_id}/target_type', response_model=TargetCreated, status_code=status.HTTP_200_OK)
+async def assign_target_type(controller_id: str,
+                             payload: AssignedTType,
+                             db: AsyncSession = Depends(get_db)
+                             ) -> TargetCreated:
+    """Назначает тип устройства (Target Type) на конкретное устройство (Target)."""
+    # Проверка наличия устройства и его состояния
+    statement = select(TargetORM).where(
+        TargetORM.controller_id == controller_id,
+        TargetORM.deleted == False
+    )
+    res = await db.execute(statement)
+    target = res.scalar_one_or_none()
+    if not target:
+        raise HTTPException(status_code=404, detail="Target not found")
+    if target.target_type_id:
+        raise HTTPException(status_code=409, detail="Cannot add Target Type: Target already has a type")
+
+    # Проверка активных Actions
+    statement = (
+        select(ActionORM)
+        .where(ActionORM.target_id == target.id,
+               ActionORM.status.in_([ActionStatus.PENDING,
+                                     ActionStatus.RUNNING,
+                                     ActionStatus.WAITING_FOR_CONFIRMATION]))
+    )
+    res = await db.execute(statement)
+    if res.first():
+        raise HTTPException(status_code=409, detail="Cannot add Target Type to Target with Active Actions")
+
+    # ПОТОМ СЮДА ДОБАВИТСЯ ПРОВЕРКА СОВМЕСТИМОСТИ С ТИПОМ DS, ЕСЛИ ОН УЖЕ НАЗНАЧЕН
+
+    res = await db.execute(select(TargetTypeORM).where(TargetTypeORM.id == payload.target_type_id))
+    target_type = res.scalar_one_or_none()
+    if not target_type:
+        raise HTTPException(status_code=404, detail="Target Type not found")
+
+    target.target_type_id = target_type.id
+    target.updated_at = datetime.now(timezone.utc)
+
+    await db.commit()
+    await db.refresh(target)
+
+    return TargetCreated.model_validate(target)
+
+
+@router.get('/{controller_id}/target_type', response_model=TargetTypeOut)
+async def get_assigned_target_type(controller_id: str, db: AsyncSession = Depends(get_db)) -> TargetTypeOut:
+    """Возвращает назначенный на конкретное устройство Target Type."""
+    statement = select(TargetORM).where(
+        TargetORM.controller_id == controller_id,
+        TargetORM.deleted == False
+    )
+    res = await db.execute(statement)
+    target = res.scalar_one_or_none()
+    if not target:
+        raise HTTPException(status_code=404, detail="Target not found")
+    if not target.target_type_id:
+        raise HTTPException(status_code=409, detail="Target does not have assigned Target Type")
+
+    res = await db.execute(select(TargetTypeORM).where(TargetTypeORM.id == target.target_type_id))
+    target_type = res.scalar_one_or_none()
+    if not target_type:
+        raise HTTPException(status_code=404, detail="Target Type not found")
+
+    return TargetTypeOut.model_validate(target_type)
+
+
+@router.delete('/{controller_id}/target_type', status_code=status.HTTP_204_NO_CONTENT)
+async def unassign_target_type(controller_id: str, db: AsyncSession = Depends(get_db)):
+    """Удаляет назначение Target Type на устройство (Target)."""
+    statement = select(TargetORM).where(
+        TargetORM.controller_id == controller_id,
+        TargetORM.deleted == False
+    )
+    res = await db.execute(statement)
+    target = res.scalar_one_or_none()
+    if not target:
+        raise HTTPException(status_code=404, detail="Target not found")
+    if not target.target_type_id:
+        raise HTTPException(status_code=409, detail="Target does not have assigned Target Type")
+
+    res = await db.execute(select(TargetTypeORM).where(TargetTypeORM.id == target.target_type_id))
+    target_type = res.scalar_one_or_none()
+    if not target_type:
+        raise HTTPException(status_code=404, detail="Target Type not found")
+    if target_type.locked:
+        raise HTTPException(status_code=409, detail="Cannot unassign locked Target Type")
+
+    target.target_type_id = None
+    target.updated_at = datetime.now(timezone.utc)
+
+    await db.commit()
+    await db.refresh(target)
+
+
 @router.put('/{controller_id}/assignedDS',
              status_code=status.HTTP_200_OK,
              response_model=TargetCreated
@@ -207,6 +305,15 @@ async def assign_ds_to_target(controller_id: str,
             if not sw.locked:
                 sw.updated_at = datetime.now(timezone.utc)
                 sw.locked = True
+    # Блокируем Target Type
+    if target.target_type_id:
+        res = await db.execute(select(TargetTypeORM).where(TargetTypeORM.id == target.target_type_id))
+        target_type = res.scalar_one_or_none()
+        if not target_type:
+            raise HTTPException(status_code=404, detail="Target Type assigned to Target not found")
+        if not target_type.locked:
+            target_type.locked = True
+            target_type.updated_at = datetime.now(timezone.utc)
 
     # Обновление состояния устройства
     target.assigned_distribution_set_id = payload.distribution_id

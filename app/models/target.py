@@ -58,7 +58,7 @@ class TargetORM(Base):
         ForeignKey("distribution_sets.id"),
         nullable=True
     )
-    # target_type_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("target_types.id"), nullable=True)
+    target_type_id: Mapped[int | None] = mapped_column(ForeignKey("target_types.id"), nullable=True)
 
     # Связи с другими сущностями
     assigned_distribution_set: Mapped[Optional["DistributionSetORM"]] = relationship(
@@ -67,7 +67,7 @@ class TargetORM(Base):
     installed_distribution_set: Mapped[Optional["DistributionSetORM"]] = relationship(
         "DistributionSetORM", foreign_keys=[installed_distribution_set_id]
     )
-    # target_type: Mapped["TargetTypeORM" | None] = relationship("TargetTypeORM", back_populates="targets")
+    target_type: Mapped[Optional["TargetTypeORM"]] = relationship("TargetTypeORM", back_populates="targets")
 
     # Метаданные (ключ-значение)
     # metadata: Mapped[list[TargetMetadataORM]] = relationship(

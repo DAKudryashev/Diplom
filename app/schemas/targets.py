@@ -43,6 +43,7 @@ class TargetCreated(BaseModel):
     update_status: TargetUpdateStatus
     last_target_query_date: datetime | None = None
     installation_date: datetime | None = None
+    target_type_id: int | None = None
 
     assigned_distribution_set_id: uuid.UUID | None = None
     installed_distribution_set_id: uuid.UUID | None = None
@@ -67,5 +68,10 @@ class TargetAutoconfirm(BaseModel):
     controller_id: str
     auto_confirm: bool
 
+
 class AssignedDSPut(BaseModel):
     distribution_id: uuid.UUID
+
+
+class AssignedTType(BaseModel):
+    target_type_id: int
