@@ -70,9 +70,9 @@ class TargetORM(Base):
     target_type: Mapped[Optional["TargetTypeORM"]] = relationship("TargetTypeORM", back_populates="targets")
 
     # Метаданные (ключ-значение)
-    # metadata: Mapped[list[TargetMetadataORM]] = relationship(
-    #     "TargetMetadataORM", back_populates="target", cascade="all, delete-orphan"
-    # )
+    target_metadata: Mapped[list["TargetMetadataORM"]] = relationship(
+        "TargetMetadataORM", back_populates="target", cascade="all, delete-orphan"
+    )
     # # Атрибуты (ключ-значение, обычно динамические от устройства)
     # attributes: Mapped[list[TargetAttributesORM]] = relationship(
     #     "TargetAttributesORM", back_populates="target", cascade="all, delete-orphan"

@@ -20,7 +20,7 @@ class TargetCreate(BaseModel):
     description : str | None = Field(default=None, max_length=512)
 
 
-class TargetUpdate(TargetCreate):
+class TargetUpdate(BaseModel):
     controller_id: str | None = Field(default=None, min_length=1, max_length=128)
     name: str | None = Field(default=None, min_length=1, max_length=256)
     description: str | None = Field(default=None, max_length=512)
@@ -40,9 +40,11 @@ class TargetCreated(BaseModel):
 
     deleted: bool = False
     auto_confirm: bool = False
+
     update_status: TargetUpdateStatus
     last_target_query_date: datetime | None = None
     installation_date: datetime | None = None
+
     target_type_id: int | None = None
 
     assigned_distribution_set_id: uuid.UUID | None = None
@@ -75,3 +77,23 @@ class AssignedDSPut(BaseModel):
 
 class AssignedTType(BaseModel):
     target_type_id: int
+
+
+class TargetMetadataCreate(BaseModel):
+    key: str = Field(..., min_length=1, max_length=255)
+    value: str = Field(..., min_length=1, max_length=1024)
+
+
+class TargetMetadataUpdate(BaseModel):
+    value: str = Field(default=..., min_length=1, max_length=255)
+
+
+class TargetMetadataOut(BaseModel):
+    id: int
+    key: str
+    value: str
+    target_controller_id: str
+
+    class Config:
+        from_attributes = True
+

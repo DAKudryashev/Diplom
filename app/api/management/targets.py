@@ -4,17 +4,21 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, update
 from sqlalchemy.orm import selectinload
 
-from app.schemas.targets import (TargetCreate, TargetCreated, AutoconfirmStatus,
-                                 TargetAutoconfirm, AssignedDSPut, TargetUpdate, AssignedTType)
+from app.schemas.targets import (TargetCreate, TargetCreated, AutoconfirmStatus, TargetAutoconfirm, AssignedDSPut,
+                                 TargetUpdate, AssignedTType,
+                                 TargetMetadataCreate, TargetMetadataUpdate, TargetMetadataOut)
 from app.schemas.target_types import TargetTypeOut
 from app.schemas.distribution_sets import DistributionSetOut
 from app.schemas.actions import ActionOut, ActionStatusOut
-from app.db.session import get_db
+
 from app.models.target import TargetORM, TargetUpdateStatus
 from app.models.distribution_set import DistributionSetORM
 from app.models.action import ActionORM, ActionStatus, ActionType
 from app.models.target_type import TargetTypeORM
+from app.models.target_metadata import TargetMetadataORM
+
 from app.core.security import generate_device_token, hash_token
+from app.db.session import get_db
 
 
 router = APIRouter(tags=['Targets'], prefix='/rest/v1/targets')
@@ -468,3 +472,172 @@ async def get_targets_action_status(controller_id: str,
         raise HTTPException(status_code=404, detail="Action not found or do not related to this Target")
 
     return ActionStatusOut.model_validate({"action_status": action.status})
+
+
+@router.post('/{controller_id}/metadata',
+             response_model=list[TargetMetadataOut],
+             status_code=status.HTTP_201_CREATED)
+async def create_list_of_target_metadata(
+        payload: list[TargetMetadataCreate],
+        controller_id: str,
+        db: AsyncSession = Depends(get_db)
+) -> list[TargetMetadataOut]:
+    """Создает метаданные для конкретного Target."""
+    statement = select(TargetORM).where(
+        TargetORM.controller_id == controller_id,
+        TargetORM.deleted == False
+    )
+    res = await db.execute(statement)
+    target = res.scalar_one_or_none()
+    if not target:
+        raise HTTPException(status_code=404, detail="Target not found")
+
+    # Проверка дубликатов ключей в запросе
+    keys_in_payload = [m.key for m in payload]
+    if len(keys_in_payload) != len(set(keys_in_payload)):
+        raise HTTPException(status_code=400, detail="Duplicate keys in request")
+
+    # Проверка существующих ключей в БД для этого Target
+    statement = select(TargetMetadataORM.key).where(
+        TargetMetadataORM.target_controller_id == controller_id,
+        TargetMetadataORM.key.in_(keys_in_payload)
+    )
+    existing_result = await db.execute(statement)
+    existing_keys = set(existing_result.scalars().all())
+    if existing_keys:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Metadata keys already exist: {', '.join(existing_keys)}"
+        )
+
+    new_metadata = [
+        TargetMetadataORM(
+            target_controller_id=controller_id,
+            key=meta.key,
+            value=meta.value
+        )
+        for meta in payload
+    ]
+    db.add_all(new_metadata)
+    await db.commit()
+
+    for meta in new_metadata:
+        await db.refresh(meta)
+
+    return [TargetMetadataOut.model_validate(meta) for meta in new_metadata]
+
+
+@router.get('/{controller_id}/metadata', response_model=list[TargetMetadataOut])
+async def get_targets_metadata(controller_id: str, db: AsyncSession = Depends(get_db)) -> list[TargetMetadataOut]:
+    """Возвращает все метаданные, привязанные к конкретному Target."""
+    statement = select(TargetORM).where(
+        TargetORM.controller_id == controller_id,
+        TargetORM.deleted == False
+    )
+    res = await db.execute(statement)
+    target = res.scalar_one_or_none()
+    if not target:
+        raise HTTPException(status_code=404, detail="Target not found")
+
+    statement = (
+        select(TargetMetadataORM)
+        .where(TargetMetadataORM.target_controller_id == target.controller_id)
+    )
+    res = await db.execute(statement)
+
+    return [TargetMetadataOut.model_validate(meta) for meta in res.scalars().all()]
+
+
+@router.put('/{controller_id}/metadata/{metadata_key}',
+            response_model=TargetMetadataOut,
+            status_code=status.HTTP_200_OK)
+async def update_metadata(
+        payload: TargetMetadataUpdate,
+        controller_id: str,
+        metadata_key: str,
+        db: AsyncSession = Depends(get_db)
+) -> TargetMetadataOut:
+    """Обновляет значение metadata конкретного Target по key."""
+    statement = select(TargetORM).where(
+        TargetORM.controller_id == controller_id,
+        TargetORM.deleted == False
+    )
+    res = await db.execute(statement)
+    target = res.scalar_one_or_none()
+    if not target:
+        raise HTTPException(status_code=404, detail="Target not found")
+
+    statement = (
+        select(TargetMetadataORM)
+        .where(TargetMetadataORM.target_controller_id == target.controller_id,
+               TargetMetadataORM.key == metadata_key)
+    )
+    res = await db.execute(statement)
+    metadata = res.scalar_one_or_none()
+    if not metadata:
+        raise HTTPException(status_code=404, detail="Metadata not found")
+
+    metadata.value = payload.value
+    await db.commit()
+    await db.refresh(metadata)
+
+    return TargetMetadataOut.model_validate(metadata)
+
+
+@router.get('/{controller_id}/metadata/{metadata_key}', response_model=TargetMetadataOut)
+async def get_single_metadata(controller_id: str,
+                              metadata_key: str,
+                              db: AsyncSession = Depends(get_db)
+                              ) -> TargetMetadataOut:
+    """Возвращает metadata c Target по key."""
+    statement = select(TargetORM).where(
+        TargetORM.controller_id == controller_id,
+        TargetORM.deleted == False
+    )
+    res = await db.execute(statement)
+    target = res.scalar_one_or_none()
+    if not target:
+        raise HTTPException(status_code=404, detail="Target not found")
+
+    statement = (
+        select(TargetMetadataORM)
+        .where(TargetMetadataORM.target_controller_id == target.controller_id,
+               TargetMetadataORM.key == metadata_key)
+    )
+    res = await db.execute(statement)
+    metadata = res.scalar_one_or_none()
+    if not metadata:
+        raise HTTPException(status_code=404, detail="Metadata not found")
+
+    return TargetMetadataOut.model_validate(metadata)
+
+
+@router.delete('/{controller_id}/metadata/{metadata_key}', status_code=status.HTTP_204_NO_CONTENT)
+async def delete_targets_metadata(
+        controller_id: str,
+        metadata_key: str,
+        db: AsyncSession = Depends(get_db)
+):
+    """Удаляет metadata по с конкретного Target по key."""
+    statement = select(TargetORM).where(
+        TargetORM.controller_id == controller_id,
+        TargetORM.deleted == False
+    )
+    res = await db.execute(statement)
+    target = res.scalar_one_or_none()
+    if not target:
+        raise HTTPException(status_code=404, detail="Target not found")
+
+    statement = (
+        select(TargetMetadataORM)
+        .where(TargetMetadataORM.target_controller_id == target.controller_id,
+               TargetMetadataORM.key == metadata_key)
+    )
+    res = await db.execute(statement)
+    metadata = res.scalar_one_or_none()
+    if not metadata:
+        raise HTTPException(status_code=404, detail="Metadata not found")
+
+    await db.delete(metadata)
+    await db.commit()
+
