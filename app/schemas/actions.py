@@ -40,3 +40,6 @@ class ActionOut(BaseModel):
 
     class Config:
         from_attributes = True
+
+class ActionStatusOut(BaseModel):
+    action_status: ActionStatus

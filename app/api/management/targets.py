@@ -7,6 +7,8 @@ from sqlalchemy.orm import selectinload
 from app.schemas.targets import (TargetCreate, TargetCreated, AutoconfirmStatus,
                                  TargetAutoconfirm, AssignedDSPut, TargetUpdate, AssignedTType)
 from app.schemas.target_types import TargetTypeOut
+from app.schemas.distribution_sets import DistributionSetOut
+from app.schemas.actions import ActionOut, ActionStatusOut
 from app.db.session import get_db
 from app.models.target import TargetORM, TargetUpdateStatus
 from app.models.distribution_set import DistributionSetORM
@@ -326,6 +328,33 @@ async def assign_ds_to_target(controller_id: str,
     return TargetCreated.model_validate(target)
 
 
+@router.get('/{controller_id}/assignedDS', response_model=DistributionSetOut)
+async def get_assigned_distribution_set(controller_id: str, db: AsyncSession = Depends(get_db)) -> DistributionSetOut:
+    """Возвращает Distribution Set, назначенный на конкретный Target."""
+    statement = select(TargetORM).where(
+        TargetORM.controller_id == controller_id,
+        TargetORM.deleted == False
+    )
+    res = await db.execute(statement)
+    target = res.scalar_one_or_none()
+    if not target:
+        raise HTTPException(status_code=404, detail="Target not found")
+    if not target.assigned_distribution_set_id:
+        raise HTTPException(status_code=404, detail="There is no Distribution Set assigned to this Target")
+
+    statement = (select(DistributionSetORM)
+                 .where(DistributionSetORM.id == target.assigned_distribution_set_id,
+                        DistributionSetORM.deleted == False)
+                 .options(selectinload(DistributionSetORM.software_modules))
+                 )
+    res = await db.execute(statement)
+    distribution = res.scalar_one_or_none()
+    if not distribution:
+        raise HTTPException(status_code=404, detail="Distribution Set not found")
+
+    return DistributionSetOut.model_validate(distribution)
+
+
 @router.delete('/{controller_id}/assignedDS', status_code=status.HTTP_204_NO_CONTENT)
 async def assign_ds_to_target(controller_id: str, db: AsyncSession = Depends(get_db)):
     """Удаляет назначение Distribution Set на устройство."""
@@ -338,7 +367,7 @@ async def assign_ds_to_target(controller_id: str, db: AsyncSession = Depends(get
     if not target:
         raise HTTPException(status_code=404, detail="Target not found")
     if not target.assigned_distribution_set_id:
-        raise HTTPException(status_code=404, detail="There is no assigned Distribution Set to this Target")
+        raise HTTPException(status_code=404, detail="There is no Distribution Set assigned to this Target")
 
     # Отменяем активные действия
     await db.execute(
@@ -391,3 +420,51 @@ async def change_auto_confirm(controller_id: str,
 
     return TargetAutoconfirm(controller_id=controller_id, auto_confirm=patch.auto_confirm)
 
+
+@router.get('/{controller_id}/actions', response_model=list[ActionOut])
+async def get_targets_actions(controller_id: str, db: AsyncSession = Depends(get_db)) -> list[ActionOut]:
+    """Возвращает всю историю Actions, вязанную с конкретным Target"""
+    statement = select(TargetORM).where(
+        TargetORM.controller_id == controller_id,
+        TargetORM.deleted == False
+    )
+    res = await db.execute(statement)
+    target = res.scalar_one_or_none()
+    if not target:
+        raise HTTPException(status_code=404, detail="Target not found")
+
+    statement = (
+        select(ActionORM)
+        .where(ActionORM.target_id == target.id)
+        .order_by(ActionORM.created_at.desc())
+    )
+    res = await db.execute(statement)
+
+    return [ActionOut.model_validate(action) for action in res.scalars().all()]
+
+
+@router.get('/{controller_id}/actions/{action_id}/status', response_model=ActionStatusOut)
+async def get_targets_action_status(controller_id: str,
+                                    action_id: int,
+                                    db: AsyncSession = Depends(get_db)
+                                    ) -> ActionStatusOut:
+    """Возвращает статус конкретного Action, связанного с конкретным Target."""
+    statement = select(TargetORM).where(
+        TargetORM.controller_id == controller_id,
+        TargetORM.deleted == False
+    )
+    res = await db.execute(statement)
+    target = res.scalar_one_or_none()
+    if not target:
+        raise HTTPException(status_code=404, detail="Target not found")
+
+    statement = (
+        select(ActionORM)
+        .where(ActionORM.target_id == target.id, ActionORM.id == action_id)
+    )
+    res = await db.execute(statement)
+    action = res.scalar_one_or_none()
+    if not action:
+        raise HTTPException(status_code=404, detail="Action not found or do not related to this Target")
+
+    return ActionStatusOut.model_validate({"action_status": action.status})
