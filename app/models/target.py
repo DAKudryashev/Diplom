@@ -5,7 +5,7 @@ from datetime import datetime
 from enum import Enum as PyEnum
 from typing import Optional
 
-from sqlalchemy import DateTime, String, func, Boolean, ForeignKey, Enum as SQLEnum, Index
+from sqlalchemy import DateTime, String, func, Boolean, ForeignKey, Enum as SQLEnum, Index, Integer
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -48,13 +48,13 @@ class TargetORM(Base):
     installation_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     # Внешние ключи
-    assigned_distribution_set_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True),
+    assigned_distribution_set_id: Mapped[int | None] = mapped_column(
+        Integer,
         ForeignKey("distribution_sets.id"),
         nullable=True
     )
-    installed_distribution_set_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True),
+    installed_distribution_set_id: Mapped[int | None] = mapped_column(
+        Integer,
         ForeignKey("distribution_sets.id"),
         nullable=True
     )

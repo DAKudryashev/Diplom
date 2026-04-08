@@ -47,8 +47,8 @@ class TargetCreated(BaseModel):
 
     target_type_id: int | None = None
 
-    assigned_distribution_set_id: uuid.UUID | None = None
-    installed_distribution_set_id: uuid.UUID | None = None
+    assigned_distribution_set_id: int | None = None
+    installed_distribution_set_id: int | None = None
 
     created_at: datetime
     updated_at: datetime | None = None
@@ -72,7 +72,7 @@ class TargetAutoconfirm(BaseModel):
 
 
 class AssignedDSPut(BaseModel):
-    distribution_id: uuid.UUID
+    distribution_id: int
 
 
 class AssignedTType(BaseModel):

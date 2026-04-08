@@ -18,7 +18,7 @@ class DistributionSetUpdate(BaseModel):
 
 
 class DistributionSetCreated(BaseModel):
-    id: uuid.UUID
+    id: int
     version: str
     description: str | None
     locked: bool = False

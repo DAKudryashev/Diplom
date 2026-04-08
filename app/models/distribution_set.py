@@ -3,7 +3,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, String, func, Boolean, ForeignKey
+from sqlalchemy import DateTime, String, func, Boolean, ForeignKey, Integer
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -14,7 +14,7 @@ from app.models.distribution_set_software_module import distribution_set_softwar
 class DistributionSetORM(Base):
     __tablename__ = 'distribution_sets'
 
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     name: Mapped[str] = mapped_column(String(256))
     version: Mapped[str] = mapped_column(String(64))
     description: Mapped[str | None] = mapped_column(String(256), nullable=True)

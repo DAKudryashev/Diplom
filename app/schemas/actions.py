@@ -20,7 +20,7 @@ class ActionType(str, Enum):
 class ActionOut(BaseModel):
     id: int
     target_id: uuid.UUID
-    distribution_set_id: uuid.UUID
+    distribution_set_id: int
     status: ActionStatus
     type: ActionType
 

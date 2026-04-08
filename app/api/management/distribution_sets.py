@@ -35,7 +35,7 @@ async def create_distribution(payload: DistributionSetCreate,
 
 @router.put('/{distribution_id}', response_model=DistributionSetOut, status_code=status.HTTP_200_OK)
 async def update_distribution_set(payload: DistributionSetUpdate,
-                                  distribution_id: uuid.UUID,
+                                  distribution_id: int,
                                   db: AsyncSession = Depends(get_db)
                                   ) -> DistributionSetOut:
     """Обновляет параметры Distribution Set"""
@@ -75,7 +75,7 @@ async def get_distributions(db: AsyncSession = Depends(get_db)) -> list[Distribu
 
 
 @router.get('/{distribution_id}', response_model=DistributionSetOut)
-async def get_distribution_by_id(distribution_id: uuid.UUID, db: AsyncSession = Depends(get_db)) -> DistributionSetOut:
+async def get_distribution_by_id(distribution_id: int, db: AsyncSession = Depends(get_db)) -> DistributionSetOut:
     """Возвращает Distribution Set по его ID"""
     statement = (
         select(DistributionSetORM)
@@ -91,7 +91,7 @@ async def get_distribution_by_id(distribution_id: uuid.UUID, db: AsyncSession = 
 
 
 @router.delete('/{distribution_id}', status_code=status.HTTP_204_NO_CONTENT)
-async def delete_distribution_set(distribution_id: uuid.UUID, db: AsyncSession = Depends(get_db)):
+async def delete_distribution_set(distribution_id: int, db: AsyncSession = Depends(get_db)):
     """Удаляет Distribution Set (доступно только мягкое удаление для сохранения истории Actions)"""
     statement = (
         select(DistributionSetORM)
@@ -112,7 +112,7 @@ async def delete_distribution_set(distribution_id: uuid.UUID, db: AsyncSession =
 
 
 @router.delete('/{distribution_id}/locked', status_code=status.HTTP_204_NO_CONTENT)
-async def unlock_distribution_set(distribution_id: uuid.UUID, db: AsyncSession = Depends(get_db)):
+async def unlock_distribution_set(distribution_id: int, db: AsyncSession = Depends(get_db)):
     """Разблокирует Distribution Set (удаляет блокировку).
     Разблокировка возможна только если Distribution Set не назначен ни на одно целевое устройство."""
     statement = (
@@ -142,7 +142,7 @@ async def unlock_distribution_set(distribution_id: uuid.UUID, db: AsyncSession =
 
 @router.put('/{distribution_id}/assigned_software_modules',
              status_code=status.HTTP_200_OK, response_model=DistributionSetOut)
-async def assign_software_to_distribution_set(distribution_id: uuid.UUID,
+async def assign_software_to_distribution_set(distribution_id: int,
                                               payload: AssignedSMPut,
                                               db: AsyncSession = Depends(get_db)
                                               ) -> DistributionSetOut:
@@ -193,7 +193,7 @@ async def assign_software_to_distribution_set(distribution_id: uuid.UUID,
 
 @router.delete('/{distribution_id}/assigned_software_modules/{software_id}',
                status_code=status.HTTP_204_NO_CONTENT)
-async def unassign_software_to_distribution_set(distribution_id: uuid.UUID,
+async def unassign_software_to_distribution_set(distribution_id: int,
                                               software_id: uuid.UUID,
                                               db: AsyncSession = Depends(get_db)):
     """

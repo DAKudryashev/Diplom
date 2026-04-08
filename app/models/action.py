@@ -33,10 +33,10 @@ class ActionORM(Base):
                                                  nullable=False)
 
     # При delete DS если есть назначение (создано Action) действие отменяется
-    distribution_set_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True),
-                                                           ForeignKey("distribution_sets.id",
-                                                                      ondelete="RESTRICT"),
-                                                           nullable=False)
+    distribution_set_id: Mapped[int] = mapped_column(Integer,
+                                                     ForeignKey("distribution_sets.id",
+                                                                ondelete="RESTRICT"),
+                                                     nullable=False)
 
     status: Mapped[ActionStatus] = mapped_column(
         SQLEnum(ActionStatus, values_callable=lambda enum: [e.value for e in enum], create_constraint=False),
