@@ -618,7 +618,7 @@ async def delete_targets_metadata(
         metadata_key: str,
         db: AsyncSession = Depends(get_db)
 ):
-    """Удаляет metadata по с конкретного Target по key."""
+    """Удаляет metadata с конкретного Target по key."""
     statement = select(TargetORM).where(
         TargetORM.controller_id == controller_id,
         TargetORM.deleted == False

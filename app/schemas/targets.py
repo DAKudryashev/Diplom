@@ -85,7 +85,7 @@ class TargetMetadataCreate(BaseModel):
 
 
 class TargetMetadataUpdate(BaseModel):
-    value: str = Field(default=..., min_length=1, max_length=255)
+    value: str = Field(..., min_length=1, max_length=255)
 
 
 class TargetMetadataOut(BaseModel):

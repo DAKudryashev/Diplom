@@ -7,9 +7,12 @@ from sqlalchemy.orm import selectinload
 
 from app.models.software_module import SoftwareModuleORM, SoftwareModuleType
 from app.models.target import TargetORM
-from app.schemas.distribution_sets import (DistributionSetCreate, DistributionSetOut, DistributionSetUpdate,
-                                           DistributionSetCreated, AssignedSMPut)
 from app.models.distribution_set import DistributionSetORM
+from app.models.distribution_metadata import DistributionSetMetadataORM
+
+from app.schemas.distribution_sets import (DistributionSetCreate, DistributionSetOut, DistributionSetUpdate,
+                                           DistributionSetCreated, AssignedSMPut, DistributionMetadataCreate,
+                                           DistributionMetadataUpdate, DistributionMetadataOut)
 from app.db.session import get_db
 
 
@@ -223,4 +226,174 @@ async def unassign_software_to_distribution_set(distribution_id: int,
 
     distribution.software_modules.remove(software)
     distribution.updated_at = datetime.now(timezone.utc)
+    await db.commit()
+
+
+@router.post('/{distribution_id}/metadata',
+             response_model=list[DistributionMetadataOut],
+             status_code=status.HTTP_201_CREATED)
+async def create_list_of_target_metadata(
+        payload: list[DistributionMetadataCreate],
+        distribution_id: int,
+        db: AsyncSession = Depends(get_db)
+) -> list[DistributionMetadataOut]:
+    """Создает метаданные для конкретного Distribution Set."""
+    statement = select(DistributionSetORM).where(
+        DistributionSetORM.id == distribution_id,
+        DistributionSetORM.deleted == False
+    )
+    res = await db.execute(statement)
+    distribution = res.scalar_one_or_none()
+    if not distribution:
+        raise HTTPException(status_code=404, detail="Distribution not found")
+
+    # Проверка дубликатов ключей в запросе
+    keys_in_payload = [m.key for m in payload]
+    if len(keys_in_payload) != len(set(keys_in_payload)):
+        raise HTTPException(status_code=400, detail="Duplicate keys in request")
+
+    # Проверка существующих ключей в БД для этого Distribution
+    statement = select(DistributionSetMetadataORM.key).where(
+        DistributionSetMetadataORM.distribution_id == distribution_id,
+        DistributionSetMetadataORM.key.in_(keys_in_payload)
+    )
+    existing_result = await db.execute(statement)
+    existing_keys = set(existing_result.scalars().all())
+    if existing_keys:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Metadata keys already exist: {', '.join(existing_keys)}"
+        )
+
+    new_metadata = [
+        DistributionSetMetadataORM(
+            distribution_id=distribution_id,
+            key=meta.key,
+            value=meta.value
+        )
+        for meta in payload
+    ]
+    db.add_all(new_metadata)
+    await db.commit()
+
+    for meta in new_metadata:
+        await db.refresh(meta)
+
+    return [DistributionMetadataOut.model_validate(meta) for meta in new_metadata]
+
+
+@router.get('/{distribution_id}/metadata', response_model=list[DistributionMetadataOut])
+async def get_targets_metadata(distribution_id: int,
+                               db: AsyncSession = Depends(get_db)
+                               ) -> list[DistributionMetadataOut]:
+    """Возвращает все метаданные, привязанные к конкретному Distribution Set."""
+    statement = select(DistributionSetORM).where(
+        DistributionSetORM.id == distribution_id,
+        DistributionSetORM.deleted == False
+    )
+    res = await db.execute(statement)
+    distribution = res.scalar_one_or_none()
+    if not distribution:
+        raise HTTPException(status_code=404, detail="Distribution not found")
+
+    statement = (
+        select(DistributionSetMetadataORM)
+        .where(DistributionSetMetadataORM.distribution_id == distribution_id)
+    )
+    res = await db.execute(statement)
+
+    return [DistributionMetadataOut.model_validate(meta) for meta in res.scalars().all()]
+
+
+@router.put('/{distribution_id}/metadata/{metadata_key}',
+            response_model=DistributionMetadataOut,
+            status_code=status.HTTP_200_OK)
+async def update_metadata(
+        payload: DistributionMetadataUpdate,
+        distribution_id: int,
+        metadata_key: str,
+        db: AsyncSession = Depends(get_db)
+) -> DistributionMetadataOut:
+    """Обновляет значение metadata конкретного Distribution Set по key."""
+    statement = select(DistributionSetORM).where(
+        DistributionSetORM.id == distribution_id,
+        DistributionSetORM.deleted == False
+    )
+    res = await db.execute(statement)
+    distribution = res.scalar_one_or_none()
+    if not distribution:
+        raise HTTPException(status_code=404, detail="Distribution not found")
+
+    statement = (
+        select(DistributionSetMetadataORM)
+        .where(DistributionSetMetadataORM.distribution_id == distribution_id,
+               DistributionSetMetadataORM.key == metadata_key)
+    )
+    res = await db.execute(statement)
+    metadata = res.scalar_one_or_none()
+    if not metadata:
+        raise HTTPException(status_code=404, detail="Metadata not found")
+
+    metadata.value = payload.value
+    await db.commit()
+    await db.refresh(metadata)
+
+    return DistributionMetadataOut.model_validate(metadata)
+
+
+@router.get('/{distribution_id}/metadata/{metadata_key}', response_model=DistributionMetadataOut)
+async def get_single_metadata(distribution_id: int,
+                              metadata_key: str,
+                              db: AsyncSession = Depends(get_db)
+                              ) -> DistributionMetadataOut:
+    """Возвращает metadata c Distribution Set по key."""
+    statement = select(DistributionSetORM).where(
+        DistributionSetORM.id == distribution_id,
+        DistributionSetORM.deleted == False
+    )
+    res = await db.execute(statement)
+    distribution = res.scalar_one_or_none()
+    if not distribution:
+        raise HTTPException(status_code=404, detail="Distribution not found")
+
+    statement = (
+        select(DistributionSetMetadataORM)
+        .where(DistributionSetMetadataORM.distribution_id == distribution_id,
+               DistributionSetMetadataORM.key == metadata_key)
+    )
+    res = await db.execute(statement)
+    metadata = res.scalar_one_or_none()
+    if not metadata:
+        raise HTTPException(status_code=404, detail="Metadata not found")
+
+    return DistributionMetadataOut.model_validate(metadata)
+
+
+@router.delete('/{distribution_id}/metadata/{metadata_key}', status_code=status.HTTP_204_NO_CONTENT)
+async def delete_targets_metadata(
+        distribution_id: int,
+        metadata_key: str,
+        db: AsyncSession = Depends(get_db)
+):
+    """Удаляет metadata с конкретного Distribution Set по key."""
+    statement = select(DistributionSetORM).where(
+        DistributionSetORM.id == distribution_id,
+        DistributionSetORM.deleted == False
+    )
+    res = await db.execute(statement)
+    distribution = res.scalar_one_or_none()
+    if not distribution:
+        raise HTTPException(status_code=404, detail="Distribution not found")
+
+    statement = (
+        select(DistributionSetMetadataORM)
+        .where(DistributionSetMetadataORM.distribution_id == distribution_id,
+               DistributionSetMetadataORM.key == metadata_key)
+    )
+    res = await db.execute(statement)
+    metadata = res.scalar_one_or_none()
+    if not metadata:
+        raise HTTPException(status_code=404, detail="Metadata not found")
+
+    await db.delete(metadata)
     await db.commit()

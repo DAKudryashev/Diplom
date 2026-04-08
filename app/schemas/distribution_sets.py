@@ -36,3 +36,23 @@ class DistributionSetOut(DistributionSetCreated):
 
 class AssignedSMPut(BaseModel):
     software_module_id: uuid.UUID
+
+
+class DistributionMetadataCreate(BaseModel):
+    key: str = Field(..., min_length=1, max_length=255)
+    value: str = Field(..., min_length=1, max_length=1024)
+
+
+class DistributionMetadataUpdate(BaseModel):
+    value: str = Field(..., min_length=1, max_length=255)
+
+
+class DistributionMetadataOut(BaseModel):
+    id: int
+    key: str
+    value: str
+    distribution_id: int
+
+    class Config:
+        from_attributes = True
+

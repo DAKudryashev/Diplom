@@ -1,10 +1,8 @@
 from __future__ import annotations
 
-import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, String, func, Boolean, ForeignKey, Integer
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy import DateTime, String, func, Boolean
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -39,4 +37,8 @@ class DistributionSetORM(Base):
         back_populates="installed_distribution_set"
     )
     actions: Mapped[list["ActionORM"]] = relationship("ActionORM", back_populates="distribution_set")
+
+    distribution_metadata: Mapped[list["DistributionSetMetadataORM"]] = relationship(
+        "DistributionSetMetadataORM", back_populates="distribution", cascade="all, delete-orphan"
+    )
 

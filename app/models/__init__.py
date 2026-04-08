@@ -5,6 +5,7 @@ from app.models.artifact import ArtifactORM
 from app.models.software_module import SoftwareModuleORM
 from app.models.action import ActionORM
 from app.models.target_metadata import TargetMetadataORM
+from app.models.distribution_metadata import DistributionSetMetadataORM
 
 
 __all__ = [
@@ -14,5 +15,6 @@ __all__ = [
     "ArtifactORM",
     "SoftwareModuleORM",
     "ActionORM",
-    "TargetMetadataORM"
+    "TargetMetadataORM",
+    "DistributionSetMetadataORM"
 ]
