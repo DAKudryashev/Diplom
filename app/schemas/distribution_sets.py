@@ -26,6 +26,8 @@ class DistributionSetCreated(BaseModel):
     created_at: datetime
     updated_at: datetime | None = None
 
+    distribution_type_id: int | None = None
+
     class Config:
         from_attributes = True
 
@@ -55,4 +57,8 @@ class DistributionMetadataOut(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class AssignedDSType(BaseModel):
+    distribution_type_id: int
 

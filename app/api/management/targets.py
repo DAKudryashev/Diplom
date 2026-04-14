@@ -1,7 +1,7 @@
 from fastapi import APIRouter, status, HTTPException, Depends
 from datetime import datetime, timezone
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, update
+from sqlalchemy import select, update, and_
 from sqlalchemy.orm import selectinload
 
 from app.schemas.targets import (TargetCreate, TargetCreated, AutoconfirmStatus, TargetAutoconfirm, AssignedDSPut,
@@ -16,6 +16,8 @@ from app.models.distribution_set import DistributionSetORM
 from app.models.action import ActionORM, ActionStatus, ActionType
 from app.models.target_type import TargetTypeORM
 from app.models.target_metadata import TargetMetadataORM
+from app.models.distribution_type import DistributionTypeORM
+from app.models.target_type_compatible_ds import target_type_compatible_ds
 
 from app.core.security import generate_device_token, hash_token
 from app.db.session import get_db
@@ -292,6 +294,22 @@ async def assign_ds_to_target(controller_id: str,
     if target.assigned_distribution_set_id == payload.distribution_id:
         raise HTTPException(status_code=409, detail="Distribution set already assigned to this target")
 
+    # Проверка совместимости по типам DS и Target (если они оба есть)
+    if target.target_type_id and distribution_set.distribution_type_id:
+        # Проверяем совместимость через промежуточную таблицу
+        stmt = select(target_type_compatible_ds).where(
+            and_(
+                target_type_compatible_ds.columns.target_type_id == target.target_type_id,
+                target_type_compatible_ds.columns.distribution_type_id == distribution_set.distribution_type_id
+            )
+        )
+        result = await db.execute(stmt)
+        if not result.first():
+            raise HTTPException(status_code=409,
+                                detail=(f"Target type ID {target.target_type_id} not compatible "
+                                        f"with DS type ID {distribution_set.distribution_type_id}")
+                                )
+
     # Action для установки DS
     action = ActionORM(
         target_id=target.id,
@@ -311,6 +329,7 @@ async def assign_ds_to_target(controller_id: str,
             if not sw.locked:
                 sw.updated_at = datetime.now(timezone.utc)
                 sw.locked = True
+
     # Блокируем Target Type
     if target.target_type_id:
         res = await db.execute(select(TargetTypeORM).where(TargetTypeORM.id == target.target_type_id))
@@ -320,6 +339,17 @@ async def assign_ds_to_target(controller_id: str,
         if not target_type.locked:
             target_type.locked = True
             target_type.updated_at = datetime.now(timezone.utc)
+
+    # Блокируем Distribution Type
+    if distribution_set.distribution_type_id:
+        res = await db.execute(select(DistributionTypeORM)
+                               .where(DistributionTypeORM.id == distribution_set.distribution_type_id))
+        distribution_type = res.scalar_one_or_none()
+        if not distribution_type:
+            raise HTTPException(status_code=404, detail="Distribution Set Type assigned to Distribution not found")
+        if not distribution_type.locked:
+            distribution_type.locked = True
+            distribution_type.updated_at = datetime.now(timezone.utc)
 
     # Обновление состояния устройства
     target.assigned_distribution_set_id = payload.distribution_id

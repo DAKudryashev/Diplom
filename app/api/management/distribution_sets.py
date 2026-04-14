@@ -9,10 +9,14 @@ from app.models.software_module import SoftwareModuleORM, SoftwareModuleType
 from app.models.target import TargetORM
 from app.models.distribution_set import DistributionSetORM
 from app.models.distribution_metadata import DistributionSetMetadataORM
+from app.models.distribution_type import DistributionTypeORM
+from app.models.action import ActionORM, ActionStatus
 
 from app.schemas.distribution_sets import (DistributionSetCreate, DistributionSetOut, DistributionSetUpdate,
                                            DistributionSetCreated, AssignedSMPut, DistributionMetadataCreate,
-                                           DistributionMetadataUpdate, DistributionMetadataOut)
+                                           DistributionMetadataUpdate, DistributionMetadataOut, AssignedDSType)
+from app.schemas.distribution_types import DistributionTypeOut
+
 from app.db.session import get_db
 
 
@@ -141,6 +145,113 @@ async def unlock_distribution_set(distribution_id: int, db: AsyncSession = Depen
     distribution.updated_at = datetime.now(timezone.utc)
     distribution.locked = False
     await db.commit()
+
+
+@router.put('/{distribution_id}/distribution_type', response_model=DistributionSetOut,
+            status_code=status.HTTP_200_OK)
+async def assign_distribution_set_type(distribution_id: int,
+                                       payload: AssignedDSType,
+                                       db: AsyncSession = Depends(get_db)
+                                       ) -> DistributionSetOut:
+    """Назначает тип (Distribution Type) на конкретный Distribution Set."""
+    # Проверка наличия устройства и его состояния
+    statement = (
+        select(DistributionSetORM)
+        .where(DistributionSetORM.id == distribution_id,
+               DistributionSetORM.deleted == False)
+        .options(selectinload(DistributionSetORM.software_modules))
+    )
+    res = await db.execute(statement)
+    distribution = res.scalar_one_or_none()
+    if not distribution:
+        raise HTTPException(status_code=404, detail="Distribution set not found")
+    if distribution.distribution_type_id:
+        raise HTTPException(status_code=409, detail="Cannot add Distribution Type: Distribution Set already has a type")
+
+    # Проверка активных Actions
+    statement = (
+        select(ActionORM)
+        .where(ActionORM.distribution_set_id == distribution.id,
+               ActionORM.status.in_([ActionStatus.PENDING,
+                                     ActionStatus.RUNNING,
+                                     ActionStatus.WAITING_FOR_CONFIRMATION]))
+    )
+    res = await db.execute(statement)
+    if res.first():
+        raise HTTPException(status_code=409, detail="Cannot add Target Type to Target with Active Actions")
+
+    # ПОТОМ СЮДА ДОБАВИТСЯ ПРОВЕРКА СОВМЕСТИМОСТИ С ТИПОМ TARGET, ЕСЛИ ОН УЖЕ НАЗНАЧЕН
+
+    res = await db.execute(select(DistributionTypeORM).where(DistributionTypeORM.id == payload.distribution_type_id))
+    distribution_type = res.scalar_one_or_none()
+    if not distribution_type:
+        raise HTTPException(status_code=404, detail="Distribution Type not found")
+
+    distribution.distribution_type_id = distribution_type.id
+    distribution.updated_at = datetime.now(timezone.utc)
+
+    await db.commit()
+    await db.refresh(distribution)
+
+    return DistributionSetOut.model_validate(distribution)
+
+
+@router.get('/{distribution_id}/distribution_type', response_model=DistributionTypeOut)
+async def get_assigned_distribution_type(distribution_id: int,
+                                         db: AsyncSession = Depends(get_db)
+                                         ) -> DistributionTypeOut:
+    """Возвращает тип (Distribution Set Type), назначенный на конкретный Distribution Set."""
+    statement = (
+        select(DistributionSetORM)
+        .where(DistributionSetORM.id == distribution_id,
+               DistributionSetORM.deleted == False)
+        .options(selectinload(DistributionSetORM.software_modules))
+    )
+    res = await db.execute(statement)
+    distribution = res.scalar_one_or_none()
+    if not distribution:
+        raise HTTPException(status_code=404, detail="Distribution set not found")
+    if not distribution.distribution_type_id:
+        raise HTTPException(status_code=409, detail="Distribution Set does not have assigned Distribution Type")
+
+    res = await db.execute(select(DistributionTypeORM)
+                           .where(DistributionTypeORM.id == distribution.distribution_type_id))
+    distribution_type = res.scalar_one_or_none()
+    if not distribution_type:
+        raise HTTPException(status_code=404, detail="Distribution Type not found")
+
+    return DistributionTypeOut.model_validate(distribution_type)
+
+
+@router.delete('/{distribution_id}/distribution_type', status_code=status.HTTP_204_NO_CONTENT)
+async def unassign_distribution_set_type(distribution_id: int, db: AsyncSession = Depends(get_db)):
+    """Удаляет назначение Distribution Type на Distribution Set."""
+    statement = (
+        select(DistributionSetORM)
+        .where(DistributionSetORM.id == distribution_id,
+               DistributionSetORM.deleted == False)
+        .options(selectinload(DistributionSetORM.software_modules))
+    )
+    res = await db.execute(statement)
+    distribution = res.scalar_one_or_none()
+    if not distribution:
+        raise HTTPException(status_code=404, detail="Distribution set not found")
+    if not distribution.distribution_type_id:
+        raise HTTPException(status_code=409, detail="Distribution Set does not have assigned Distribution Type")
+
+    res = await db.execute(select(DistributionTypeORM)
+                           .where(DistributionTypeORM.id == distribution.distribution_type_id))
+    distribution_type = res.scalar_one_or_none()
+    if not distribution_type:
+        raise HTTPException(status_code=404, detail="Distribution Type not found")
+    if distribution_type.locked:
+        raise HTTPException(status_code=409, detail="Cannot unassign locked Distribution Type")
+
+    distribution.distribution_type_id = None
+    distribution.updated_at = datetime.now(timezone.utc)
+
+    await db.commit()
+    await db.refresh(distribution)
 
 
 @router.put('/{distribution_id}/assigned_software_modules',

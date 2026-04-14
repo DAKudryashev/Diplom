@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Optional
 
-from sqlalchemy import DateTime, String, func, Boolean
+from sqlalchemy import DateTime, String, func, Boolean, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -20,6 +21,11 @@ class DistributionSetORM(Base):
     deleted: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+
+    distribution_type_id: Mapped[int | None] = mapped_column(ForeignKey("distribution_types.id"), nullable=True)
+
+    distribution_type: Mapped[Optional["DistributionTypeORM"]] = relationship("DistributionTypeORM",
+                                                                              back_populates="distributions")
 
     software_modules: Mapped[list["SoftwareModuleORM"]] = relationship(
         "SoftwareModuleORM",

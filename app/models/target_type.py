@@ -6,6 +6,8 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
 
 from app.db.base import Base
+from app.models.target_type_compatible_ds import target_type_compatible_ds
+
 
 class TargetTypeORM(Base):
     __tablename__ = 'target_types'
@@ -20,3 +22,10 @@ class TargetTypeORM(Base):
 
     # Связь с Target (один ко многим)
     targets: Mapped[list["TargetORM"]] = relationship("TargetORM", back_populates="target_type")
+
+    # Многие ко многим с типами Distribution Set
+    compatible_distribution_types: Mapped[list["DistributionTypeORM"]] = relationship(
+        "DistributionTypeORM",
+        secondary=target_type_compatible_ds,
+        back_populates="compatible_target_types"
+    )

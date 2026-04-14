@@ -1,5 +1,4 @@
 from pydantic import BaseModel, Field
-import uuid
 from datetime import datetime
 
 
@@ -28,3 +27,7 @@ class TargetTypeOut(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class CompatibleDSTypes(BaseModel):
+    type_ids: list[int]
