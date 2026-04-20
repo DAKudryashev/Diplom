@@ -310,6 +310,16 @@ async def assign_ds_to_target(controller_id: str,
                                         f"with DS type ID {distribution_set.distribution_type_id}")
                                 )
 
+    # Отменяем все активные действия если были (PENDING, WAITING_FOR_CONFIRMATION, RUNNING)
+    await db.execute(
+        update(ActionORM)
+        .where(
+            ActionORM.target_id == target.id,
+            ActionORM.status.in_([ActionStatus.PENDING, ActionStatus.WAITING_FOR_CONFIRMATION, ActionStatus.RUNNING])
+        )
+        .values(status=ActionStatus.CANCELLED, finished_at=datetime.now(timezone.utc))
+    )
+
     # Action для установки DS
     action = ActionORM(
         target_id=target.id,
@@ -449,6 +459,22 @@ async def change_auto_confirm(controller_id: str,
         raise HTTPException(status_code=404, detail="Target not found")
     target.auto_confirm = patch.auto_confirm
     target.updated_at = datetime.now(timezone.utc)
+
+    # Если auto_confirm включили (стало True) - переводим все ожидающие подтверждения Action в PENDING
+    if patch.auto_confirm:
+        await db.execute(
+            update(ActionORM)
+            .where(
+                ActionORM.target_id == target.id,
+                ActionORM.status == ActionStatus.WAITING_FOR_CONFIRMATION
+            )
+            .values(
+                status=ActionStatus.PENDING,
+                confirmation_answered=False,
+                confirmation_result=None
+            )
+        )
+
     await db.commit()
     await db.refresh(target)
 

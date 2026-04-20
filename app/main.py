@@ -9,6 +9,8 @@ from app.api.management.artifacts import router as artif_router
 from app.api.management.software_modules import router as software_router
 from app.api.management.actions import router as actions_router
 
+from app.api.direct_device_integration.controllers import router as ddi_router
+
 
 app = FastAPI(app_name=settings.app_name)
 app.include_router(target_router)
@@ -19,3 +21,4 @@ app.include_router(dtypes_router)
 app.include_router(software_router)
 app.include_router(artif_router)
 
+app.include_router(ddi_router)
