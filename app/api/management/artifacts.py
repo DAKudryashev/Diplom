@@ -1,4 +1,3 @@
-import uuid
 from fastapi import APIRouter, status, Depends, HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,8 +15,8 @@ router = APIRouter(tags=['Download Artifacts'])
 @router.get('/rest/v1/software_modules/{software_id}/artifacts/{artifact_id}/file',
             status_code=status.HTTP_200_OK)
 async def download_artifact(
-    software_id: uuid.UUID,
-    artifact_id: uuid.UUID,
+    software_id: int,
+    artifact_id: int,
     db: AsyncSession = Depends(get_db)
 ):
     stmt = select(ArtifactORM).where(

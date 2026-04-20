@@ -1,10 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Response
-from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, update
 from sqlalchemy.orm import selectinload
 from datetime import datetime, timezone
-import uuid
 
 from app.models.target import TargetORM, TargetUpdateStatus
 from app.models.action import ActionORM, ActionStatus
@@ -181,8 +180,8 @@ async def get_action_details(
 @router.get("/{controller_id}/software_modules/{software_id}/artifacts/{artifact_id}")
 async def download_artifact(
     controller_id: str,
-    software_id: uuid.UUID,
-    artifact_id: uuid.UUID,
+    software_id: int,
+    artifact_id: int,
     db: AsyncSession = Depends(get_db)
 ):
     # Проверка Target

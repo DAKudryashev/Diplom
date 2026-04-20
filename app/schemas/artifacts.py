@@ -1,10 +1,10 @@
 from pydantic import BaseModel, Field
-import uuid
 from datetime import datetime
+
 from app.core.config import settings
 
 class ArtifactOut(BaseModel):
-    id: uuid.UUID
+    id: int
     filename: str
     size: int
     sha256: str
@@ -15,7 +15,7 @@ class ArtifactOut(BaseModel):
 
     created_at: datetime
 
-    software_module_id: uuid.UUID | None
+    software_module_id: int | None
 
     class Config:
         from_attributes = True

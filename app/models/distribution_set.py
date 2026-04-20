@@ -47,4 +47,5 @@ class DistributionSetORM(Base):
     distribution_metadata: Mapped[list["DistributionSetMetadataORM"]] = relationship(
         "DistributionSetMetadataORM", back_populates="distribution", cascade="all, delete-orphan"
     )
+    # rollouts: Mapped[list["RolloutORM"]] = relationship("RolloutORM", back_populates="distribution_set")
 

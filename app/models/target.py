@@ -10,6 +10,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
+# from app.models.rollout_group_targets import rollout_group_targets
 
 
 class TargetUpdateStatus(str, PyEnum):
@@ -68,6 +69,9 @@ class TargetORM(Base):
         "DistributionSetORM", foreign_keys=[installed_distribution_set_id]
     )
     target_type: Mapped[Optional["TargetTypeORM"]] = relationship("TargetTypeORM", back_populates="targets")
+    # rollout_groups: Mapped[list["RolloutGroupORM"]] = relationship(
+    #     "RolloutGroupORM", secondary=rollout_group_targets, back_populates="targets"
+    # )
 
     # Метаданные (ключ-значение)
     target_metadata: Mapped[list["TargetMetadataORM"]] = relationship(

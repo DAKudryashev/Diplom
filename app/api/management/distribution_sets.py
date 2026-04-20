@@ -1,5 +1,4 @@
 from fastapi import APIRouter, status, HTTPException, Depends
-import uuid
 from datetime import datetime, timezone
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
@@ -308,7 +307,7 @@ async def assign_software_to_distribution_set(distribution_id: int,
 @router.delete('/{distribution_id}/assigned_software_modules/{software_id}',
                status_code=status.HTTP_204_NO_CONTENT)
 async def unassign_software_to_distribution_set(distribution_id: int,
-                                              software_id: uuid.UUID,
+                                              software_id: int,
                                               db: AsyncSession = Depends(get_db)):
     """
     Удаляет назначение Software Module к Distribution Set.

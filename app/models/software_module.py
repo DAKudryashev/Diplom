@@ -1,10 +1,8 @@
 from __future__ import annotations
 
-import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, String, func, Boolean, ForeignKey, Enum, Integer
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy import DateTime, String, func, Boolean, Enum, Integer
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from enum import Enum as PyEnum
 
@@ -21,7 +19,7 @@ class SoftwareModuleType(str, PyEnum):
 class SoftwareModuleORM(Base):
     __tablename__ = 'software_modules'
 
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     name: Mapped[str] = mapped_column(String(256))
     version: Mapped[str] = mapped_column(String(64))
     type: Mapped[SoftwareModuleType] = mapped_column(Enum(SoftwareModuleType), nullable=False)

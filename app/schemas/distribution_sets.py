@@ -1,6 +1,5 @@
 from pydantic import BaseModel, Field
 from datetime import datetime
-import uuid
 
 from app.schemas.software_modules import SoftwareModuleCreated
 
@@ -37,7 +36,7 @@ class DistributionSetOut(DistributionSetCreated):
 
 
 class AssignedSMPut(BaseModel):
-    software_module_id: uuid.UUID
+    software_module_id: int
 
 
 class DistributionMetadataCreate(BaseModel):

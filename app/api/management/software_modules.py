@@ -1,8 +1,7 @@
 from fastapi import APIRouter, status, HTTPException, File, UploadFile, Depends
-import uuid
 from datetime import datetime, timezone
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import selectinload
 
 from app.schemas.software_modules import (SoftwareModuleCreate, SoftwareModuleCreated,
@@ -36,7 +35,7 @@ async def create_software_module(payload: SoftwareModuleCreate,
 
 @router.put('/{software_id}', response_model=SoftwareModuleOut, status_code=status.HTTP_200_OK)
 async def update_software_module(payload: SoftwareModuleUpdate,
-                                 software_id: uuid.UUID,
+                                 software_id: int,
                                  db: AsyncSession = Depends(get_db)
                                  ) -> SoftwareModuleOut:
     """Обновляет параметры Software Module"""
@@ -75,7 +74,7 @@ async def get_software_modules(db: AsyncSession = Depends(get_db)) -> list[Softw
 
 
 @router.get('/{software_id}', response_model=SoftwareModuleOut)
-async def get_software_module_by_id(software_id: uuid.UUID, db: AsyncSession = Depends(get_db)) -> SoftwareModuleOut:
+async def get_software_module_by_id(software_id: int, db: AsyncSession = Depends(get_db)) -> SoftwareModuleOut:
     """Возвращает Software Module по ID"""
     statement = (
         select(SoftwareModuleORM)
@@ -91,7 +90,7 @@ async def get_software_module_by_id(software_id: uuid.UUID, db: AsyncSession = D
 
 
 @router.delete('/{software_id}/locked', status_code=status.HTTP_204_NO_CONTENT)
-async def set_unlocked_software_module(software_id: uuid.UUID, db: AsyncSession = Depends(get_db)):
+async def set_unlocked_software_module(software_id: int, db: AsyncSession = Depends(get_db)):
     """
     Удаляет блокировку Software Module, если он заблокирован.
     Разблокированный модуль можно изменять.
@@ -121,7 +120,7 @@ async def set_unlocked_software_module(software_id: uuid.UUID, db: AsyncSession 
 
 
 @router.delete('/{software_id}', status_code=status.HTTP_204_NO_CONTENT)
-async def delete_software_module(software_id: str, db: AsyncSession = Depends(get_db)):
+async def delete_software_module(software_id: int, db: AsyncSession = Depends(get_db)):
     """Удаление незаблокированного Software Module по ID (c рекурсивным удалением назначенных Artifacts)"""
     statement = (
         select(SoftwareModuleORM)
@@ -153,7 +152,7 @@ async def delete_software_module(software_id: str, db: AsyncSession = Depends(ge
              response_model=ArtifactOut,
              status_code=status.HTTP_201_CREATED)
 async def upload_artifact(
-    software_id: uuid.UUID,
+    software_id: int,
     file: UploadFile = File(...),
     db: AsyncSession = Depends(get_db)
 ) -> ArtifactOut:
@@ -170,13 +169,15 @@ async def upload_artifact(
         raise HTTPException(status_code=409, detail=("Cannot add artifact to locked software module. "
                                                     "It may have active Actions"))
 
-    artifact_id = uuid.uuid4()
+
+    result = await db.execute(text("SELECT nextval('artifacts_id_seq')"))
+    next_id = result.scalar_one()
     storage = StorageFactory.get_storage()
     meta = None
     try:
-        meta = await storage.save_file(file, str(artifact_id))
+        meta = await storage.save_file(file, str(next_id))
         artifact = ArtifactORM(
-            id=artifact_id,
+            id=next_id,
             filename=meta["original_filename"],
             size=meta["size"],
             sha256=meta["sha256"],
@@ -202,7 +203,7 @@ async def upload_artifact(
 
 
 @router.get('/{software_id}/artifacts', response_model=list[ArtifactOut])
-async def get_artifacts_metadata(software_id: uuid.UUID, db: AsyncSession = Depends(get_db)) -> list[ArtifactOut]:
+async def get_artifacts_metadata(software_id: int, db: AsyncSession = Depends(get_db)) -> list[ArtifactOut]:
     """
     Возвращает метаданные всех Artifacts отдельного Software Module.
     """
@@ -223,8 +224,8 @@ async def get_artifacts_metadata(software_id: uuid.UUID, db: AsyncSession = Depe
 
 
 @router.get('/{software_id}/artifacts/{artifact_id}', response_model=ArtifactOut)
-async def get_artifact_metadata_by_id(software_id: uuid.UUID,
-                                      artifact_id: uuid.UUID,
+async def get_artifact_metadata_by_id(software_id: int,
+                                      artifact_id: int,
                                       db: AsyncSession = Depends(get_db)
                                       ) -> ArtifactOut:
     """
@@ -251,7 +252,7 @@ async def get_artifact_metadata_by_id(software_id: uuid.UUID,
 
 
 @router.delete('/{software_id}/artifacts/{artifact_id}', status_code=status.HTTP_204_NO_CONTENT)
-async def delete_artifact_by_id(software_id: uuid.UUID, artifact_id: uuid.UUID, db:AsyncSession = Depends(get_db)):
+async def delete_artifact_by_id(software_id: int, artifact_id: int, db:AsyncSession = Depends(get_db)):
     """Удаление Artifact (включая сам файл и метаданные) по его ID и ID Software Module"""
     # Проверка Software Module
     res = await db.execute(select(SoftwareModuleORM).where(SoftwareModuleORM.id==software_id))

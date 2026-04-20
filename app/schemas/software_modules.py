@@ -1,7 +1,6 @@
 from pydantic import BaseModel, Field
 from enum import Enum
 from datetime import datetime
-import uuid
 
 from app.schemas.artifacts import ArtifactOut
 
@@ -25,7 +24,7 @@ class SoftwareModuleUpdate(BaseModel):
 
 
 class SoftwareModuleCreated(BaseModel):
-    id: uuid.UUID
+    id: int
     name: str
     version: str
     type: SoftwareModuleType

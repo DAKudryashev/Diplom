@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from typing import Optional
 from sqlalchemy import String, DateTime, ForeignKey, Integer, Enum as SQLEnum
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
@@ -38,6 +39,8 @@ class ActionORM(Base):
                                                                 ondelete="RESTRICT"),
                                                      nullable=False)
 
+    # rollout_group_id: Mapped[int | None] = mapped_column(ForeignKey("rollout_groups.id"), nullable=True)
+
     status: Mapped[ActionStatus] = mapped_column(
         SQLEnum(ActionStatus, values_callable=lambda enum: [e.value for e in enum], create_constraint=False),
         nullable=False,
@@ -68,3 +71,6 @@ class ActionORM(Base):
     # Связи
     target: Mapped["TargetORM"] = relationship("TargetORM", back_populates="actions")
     distribution_set: Mapped["DistributionSetORM"] = relationship("DistributionSetORM")
+    # rollout_group: Mapped[Optional["RolloutGroupORM"]] = relationship("RolloutGroupORM",
+    #                                                                   back_populates="actions")
+
