@@ -1,19 +1,12 @@
 from pydantic import BaseModel, Field
-from enum import Enum
 from datetime import datetime
 
 from app.schemas.artifacts import ArtifactOut
 
 
-class SoftwareModuleType(str, Enum):
-    FIRMWARE = "firmware"
-    SOFTWARE = "software"
-
-
 class SoftwareModuleCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=256)
     version: str = Field(..., min_length=1, max_length=64)
-    type: SoftwareModuleType
     description: str | None = Field(default=None, max_length=256)
 
 
@@ -27,7 +20,7 @@ class SoftwareModuleCreated(BaseModel):
     id: int
     name: str
     version: str
-    type: SoftwareModuleType
+    type_id: int | None = None
     description: str | None = None
 
     locked: bool = False

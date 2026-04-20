@@ -7,6 +7,7 @@ from sqlalchemy.sql import func
 
 from app.db.base import Base
 from app.models.target_type_compatible_ds import target_type_compatible_ds
+from app.models.distribution_type_software_type import distribution_type_software_type
 
 
 class DistributionTypeORM(Base):
@@ -29,3 +30,11 @@ class DistributionTypeORM(Base):
         secondary=target_type_compatible_ds,
         back_populates="compatible_distribution_types"
     )
+
+    # Связанные SoftwareTypes (многие ко многим)
+    software_types = relationship(
+        "SoftwareTypeORM",
+        secondary=distribution_type_software_type,
+        back_populates="distribution_types"
+    )
+

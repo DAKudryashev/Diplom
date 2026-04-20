@@ -4,7 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
-from app.models.software_module import SoftwareModuleORM, SoftwareModuleType
+from app.models.software_module import SoftwareModuleORM
 from app.models.target import TargetORM
 from app.models.distribution_set import DistributionSetORM
 from app.models.distribution_metadata import DistributionSetMetadataORM

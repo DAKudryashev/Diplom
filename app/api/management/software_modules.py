@@ -23,7 +23,6 @@ async def create_software_module(payload: SoftwareModuleCreate,
     software = SoftwareModuleORM(
         name=payload.name,
         version=payload.version,
-        type=payload.type,
         description=payload.description
     )
 
