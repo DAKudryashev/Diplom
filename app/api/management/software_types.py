@@ -24,7 +24,8 @@ async def create_software_type(payload: SoftwareTypeCreate,
 
     software_type = SoftwareTypeORM(
         name=payload.name,
-        description=payload.description
+        description=payload.description,
+        max_assignments=payload.max_assignments
     )
 
     db.add(software_type)

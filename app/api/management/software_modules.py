@@ -4,12 +4,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, text
 from sqlalchemy.orm import selectinload
 
-from app.schemas.software_modules import (SoftwareModuleCreate, SoftwareModuleCreated,
-                                          SoftwareModuleOut, SoftwareModuleUpdate)
 from app.models.software_module import SoftwareModuleORM
-from app.db.session import get_db
-from app.schemas.artifacts import ArtifactOut
 from app.models.artifact import ArtifactORM
+from app.models.action import ActionORM, ActionStatus
+from app.models.distribution_set import DistributionSetORM
+from app.models.software_type import SoftwareTypeORM
+
+from app.schemas.artifacts import ArtifactOut
+from app.schemas.software_modules import (SoftwareModuleCreate, SoftwareModuleCreated,
+                                          SoftwareModuleOut, SoftwareModuleUpdate, AssignedSoftwareType)
+from app.schemas.software_types import SoftwareTypeOut
+from app.db.session import get_db
 from app.services.artifact_storage import StorageFactory
 from app.core.config import settings
 
@@ -282,4 +287,104 @@ async def delete_artifact_by_id(software_id: int, artifact_id: int, db:AsyncSess
     # Декремент количества артефактов у software module
     software.artifacts_count -= 1
     await db.commit()
+
+
+@router.put('/{software_id}/software_type', response_model=SoftwareModuleOut,
+            status_code=status.HTTP_200_OK)
+async def assign_software_module_type(software_id: int,
+                                      payload: AssignedSoftwareType,
+                                      db: AsyncSession = Depends(get_db)
+                                      ) -> SoftwareModuleOut:
+    """Назначает тип (Software Type) на конкретный Software Module."""
+    # Проверка наличия устройства и его состояния
+    statement = (
+        select(SoftwareModuleORM)
+        .where(SoftwareModuleORM.id == software_id)
+        .options(selectinload(SoftwareModuleORM.artifacts))
+    )
+    res = await db.execute(statement)
+    software = res.scalar_one_or_none()
+    if not software:
+        raise HTTPException(status_code=404, detail="Software Module not found")
+    if software.type_id:
+        raise HTTPException(status_code=409, detail="Cannot add Software Module: Software Module already has a type")
+
+    stmt = (
+        select(ActionORM)
+        .join(ActionORM.distribution_set)
+        .join(DistributionSetORM.software_modules)
+        .where(SoftwareModuleORM.id == software_id,
+               ActionORM.status.in_(
+                   [ActionStatus.PENDING, ActionStatus.RUNNING, ActionStatus.WAITING_FOR_CONFIRMATION]))
+    )
+    res = await db.execute(stmt)
+    if res.first():
+        raise HTTPException(409, "Cannot change type: software module is used in active actions")
+
+    res = await db.execute(select(SoftwareTypeORM).where(SoftwareTypeORM.id == payload.software_type_id))
+    software_type = res.scalar_one_or_none()
+    if not software_type:
+        raise HTTPException(status_code=404, detail="software Type not found")
+
+    software.type_id = software_type.id
+    software.updated_at = datetime.now(timezone.utc)
+
+    await db.commit()
+    await db.refresh(software)
+
+    return SoftwareModuleOut.model_validate(software)
+
+
+@router.get('/{software_id}/software_type', response_model=SoftwareTypeOut)
+async def get_assigned_software_type(software_id: int,
+                                     db: AsyncSession = Depends(get_db)
+                                     ) -> SoftwareTypeOut:
+    """Возвращает тип (Software Module Type), назначенный на конкретный Software Module."""
+    statement = (
+        select(SoftwareModuleORM)
+        .where(SoftwareModuleORM.id == software_id)
+        .options(selectinload(SoftwareModuleORM.artifacts))
+    )
+    res = await db.execute(statement)
+    software = res.scalar_one_or_none()
+    if not software:
+        raise HTTPException(status_code=404, detail="Software Module not found")
+    if not software.type_id:
+        raise HTTPException(status_code=409, detail="Software Module does not have assigned Software Type")
+
+    res = await db.execute(select(SoftwareTypeORM)
+                           .where(SoftwareTypeORM.id == software.type_id))
+    software_type = res.scalar_one_or_none()
+    if not software_type:
+        raise HTTPException(status_code=404, detail="Software Type not found")
+
+    return SoftwareTypeOut.model_validate(software_type)
+
+
+@router.delete('/{software_id}/software_type', status_code=status.HTTP_204_NO_CONTENT)
+async def unassign_software_set_type(software_id: int, db: AsyncSession = Depends(get_db)):
+    """Удаляет назначение Software Type на Software Module."""
+    statement = (
+        select(SoftwareModuleORM)
+        .where(SoftwareModuleORM.id == software_id)
+        .options(selectinload(SoftwareModuleORM.artifacts))
+    )
+    res = await db.execute(statement)
+    software = res.scalar_one_or_none()
+    if not software:
+        raise HTTPException(status_code=404, detail="Software Module not found")
+    if not software.type_id:
+        raise HTTPException(status_code=409, detail="Software Module does not have assigned software Type")
+
+    res = await db.execute(select(SoftwareTypeORM)
+                           .where(SoftwareTypeORM.id == software.type_id))
+    software_type = res.scalar_one_or_none()
+    if not software_type:
+        raise HTTPException(status_code=404, detail="Software Type not found")
+
+    software.type_id = None
+    software.updated_at = datetime.now(timezone.utc)
+
+    await db.commit()
+    await db.refresh(software)
 

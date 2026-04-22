@@ -34,3 +34,7 @@ class SoftwareModuleCreated(BaseModel):
 
 class SoftwareModuleOut(SoftwareModuleCreated):
     artifacts: list[ArtifactOut] = []
+
+
+class AssignedSoftwareType(BaseModel):
+    software_type_id: int

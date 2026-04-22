@@ -5,7 +5,7 @@ from datetime import datetime
 class SoftwareTypeCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=256)
     description: str | None = Field(default=None, max_length=512)
-    max_assignments: int | None # На один DS
+    max_assignments: int | None = None # На один DS
 
 
 class SoftwareTypeUpdate(BaseModel):

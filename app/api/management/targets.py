@@ -18,6 +18,9 @@ from app.models.target_type import TargetTypeORM
 from app.models.target_metadata import TargetMetadataORM
 from app.models.distribution_type import DistributionTypeORM
 from app.models.target_type_compatible_ds import target_type_compatible_ds
+from app.models.software_module import SoftwareModuleORM
+from app.models.distribution_type_software_type import distribution_type_software_type
+from app.models.software_type import SoftwareTypeORM
 
 from app.core.security import generate_device_token, hash_token
 from app.db.session import get_db
@@ -283,7 +286,11 @@ async def assign_ds_to_target(controller_id: str,
     statement = (select(DistributionSetORM)
                  .where(DistributionSetORM.id == payload.distribution_id,
                         DistributionSetORM.deleted == False)
-                 .options(selectinload(DistributionSetORM.software_modules))
+                 .options(selectinload(DistributionSetORM.software_modules)
+                          .selectinload(SoftwareModuleORM.type),
+                          selectinload(DistributionSetORM.distribution_type)
+                          .selectinload(DistributionTypeORM.software_types)
+                          )
                  )
     res = await db.execute(statement)
     distribution_set = res.scalar_one_or_none()
@@ -309,6 +316,44 @@ async def assign_ds_to_target(controller_id: str,
                                 detail=(f"Target type ID {target.target_type_id} not compatible "
                                         f"with DS type ID {distribution_set.distribution_type_id}")
                                 )
+
+    # Проверка состава DS на соответствие правилам типа (если тип задан)
+    if distribution_set.distribution_type_id:
+        ds_type = distribution_set.distribution_type
+        # Получаем правила из связующей таблицы
+        rules_stmt = (
+            select(
+                distribution_type_software_type.c.software_module_type_id,
+                distribution_type_software_type.c.is_mandatory,
+                SoftwareTypeORM.max_assignments
+            )
+            .join(SoftwareTypeORM,
+                  SoftwareTypeORM.id == distribution_type_software_type.c.software_module_type_id)
+            .where(distribution_type_software_type.c.distribution_set_type_id == ds_type.id) # type: ignore
+        )
+        rules_result = await db.execute(rules_stmt)
+        rules = {row[0]: {"is_mandatory": row[1], "max_assignments": row[2]} for row in rules_result.all()}
+
+        # Подсчёт количества модулей каждого типа в DS
+        counts = {}
+        for sm in distribution_set.software_modules:
+            if sm.type_id:
+                counts[sm.type_id] = counts.get(sm.type_id, 0) + 1
+
+        # Проверка обязательных типов
+        for type_id, rule in rules.items():
+            if rule["is_mandatory"] and counts.get(type_id, 0) == 0:
+                raise HTTPException(status_code=409, detail=(f"Missing mandatory "
+                                                             f"software module type (id={type_id})"))
+            if rule["max_assignments"] is not None and counts.get(type_id, 0) > rule["max_assignments"]:
+                raise HTTPException(status_code=409, detail=(f"Too many modules of type"
+                                                             f"{type_id}: max {rule['max_assignments']}"))
+
+        # Проверка, что все модули имеют разрешённый тип (т.е. тип модуля есть в rules)
+        for sm in distribution_set.software_modules:
+            if sm.type_id and sm.type_id not in rules:
+                raise HTTPException(status_code=409, detail=(f"Software module type {sm.type_id} "
+                                                             f"is not allowed in this distribution set type"))
 
     # Отменяем все активные действия если были (PENDING, WAITING_FOR_CONFIRMATION, RUNNING)
     await db.execute(
@@ -400,7 +445,7 @@ async def get_assigned_distribution_set(controller_id: str, db: AsyncSession = D
 
 
 @router.delete('/{controller_id}/assignedDS', status_code=status.HTTP_204_NO_CONTENT)
-async def assign_ds_to_target(controller_id: str, db: AsyncSession = Depends(get_db)):
+async def unassign_ds_from_target(controller_id: str, db: AsyncSession = Depends(get_db)):
     """Удаляет назначение Distribution Set на устройство."""
     statement = select(TargetORM).where(
         TargetORM.controller_id == controller_id,

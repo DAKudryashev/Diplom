@@ -1,7 +1,7 @@
 from fastapi import APIRouter, status, HTTPException, Depends
 from datetime import datetime, timezone
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import select, and_
 from sqlalchemy.orm import selectinload
 
 from app.models.software_module import SoftwareModuleORM
@@ -10,6 +10,7 @@ from app.models.distribution_set import DistributionSetORM
 from app.models.distribution_metadata import DistributionSetMetadataORM
 from app.models.distribution_type import DistributionTypeORM
 from app.models.action import ActionORM, ActionStatus
+from app.models.distribution_type_software_type import distribution_type_software_type
 
 from app.schemas.distribution_sets import (DistributionSetCreate, DistributionSetOut, DistributionSetUpdate,
                                            DistributionSetCreated, AssignedSMPut, DistributionMetadataCreate,
@@ -266,7 +267,10 @@ async def assign_software_to_distribution_set(distribution_id: int,
         select(DistributionSetORM)
         .where(DistributionSetORM.id == distribution_id,
                DistributionSetORM.deleted == False)
-        .options(selectinload(DistributionSetORM.software_modules))
+        .options(
+            selectinload(DistributionSetORM.software_modules),
+            selectinload(DistributionSetORM.distribution_type)
+        )
 
     )
     result = await db.execute(statement)
@@ -290,12 +294,26 @@ async def assign_software_to_distribution_set(distribution_id: int,
     if software in distribution.software_modules:
         raise HTTPException(status_code=409, detail="Software module already assigned to this distribution set")
 
-    # Проверка: если модуль типа FIRMWARE, убедиться, что в Distribution Set нет другого firmware
-    if software.type == SoftwareModuleType.FIRMWARE:
-        existing_firmware = any(m.type == SoftwareModuleType.FIRMWARE for m in distribution.software_modules)
-        if existing_firmware:
-            raise HTTPException(status_code=409, detail="Distribution set already contains a firmware module")
-
+    # Проверка совместимости типов (если оба типа определены)
+    ds_type_id = distribution.distribution_type_id
+    sm_type_id = software.type_id
+    if ds_type_id is not None:
+        # Если у DS есть тип, то у модуля должен быть тип
+        if sm_type_id is None:
+            raise HTTPException(status_code=409, detail=("Software module must have a type to be "
+                                                         "added to a typed distribution set"))
+        # Проверяем наличие связи в связующей таблице
+        link_stmt = select(distribution_type_software_type).where(
+            and_(
+                distribution_type_software_type.c.distribution_set_type_id == ds_type_id,
+                distribution_type_software_type.c.software_module_type_id == sm_type_id
+            )
+        )
+        link_result = await db.execute(link_stmt)
+        if not link_result.first():
+            raise HTTPException(status_code=409, detail=("Software module type is not compatible "
+                                                         "with this distribution set type"))
+    # Если у DS нет типа: добавление разрешено в любом случае
     distribution.software_modules.append(software)
     distribution.updated_at = datetime.now(timezone.utc)
     await db.commit()
