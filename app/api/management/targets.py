@@ -26,7 +26,7 @@ from app.core.security import generate_device_token, hash_token
 from app.db.session import get_db
 
 
-router = APIRouter(tags=['Targets'], prefix='/rest/v1/targets')
+router = APIRouter(tags=['Targets'], prefix='/targets')
 
 
 @router.post('', response_model=TargetCreated, status_code=status.HTTP_201_CREATED)

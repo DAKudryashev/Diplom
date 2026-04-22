@@ -20,7 +20,7 @@ from app.schemas.distribution_types import DistributionTypeOut
 from app.db.session import get_db
 
 
-router = APIRouter(tags=['Distributions'], prefix='/rest/v1/distributions')
+router = APIRouter(tags=['Distribution Sets'], prefix='/distribution_sets')
 
 
 @router.post('', response_model=DistributionSetCreated, status_code=status.HTTP_201_CREATED)

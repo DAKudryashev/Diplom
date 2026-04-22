@@ -19,7 +19,7 @@ from app.services.artifact_storage import StorageFactory
 from app.core.config import settings
 
 
-router = APIRouter(tags=['Software Modules & Artifacts'], prefix='/rest/v1/software_modules')
+router = APIRouter(tags=['Software Modules & Artifacts'], prefix='/software_modules')
 
 @router.post('', response_model=SoftwareModuleCreated, status_code=status.HTTP_201_CREATED)
 async def create_software_module(payload: SoftwareModuleCreate,

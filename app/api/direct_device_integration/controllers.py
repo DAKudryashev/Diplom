@@ -18,7 +18,7 @@ from app.services.artifact_storage import StorageFactory
 from app.core.config import settings
 
 
-router = APIRouter(prefix='/ddi/v1/controller', tags=['DDI'])
+router = APIRouter(prefix='/controller', tags=['DDI Root Controller'])
 
 
 @router.get("/{controller_id}", response_model=ActionResponse | None,

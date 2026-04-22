@@ -7,7 +7,7 @@ from app.db.session import get_db
 from app.models.action import ActionORM
 
 
-router = APIRouter(tags=['Actions'], prefix='/rest/v1/actions')
+router = APIRouter(tags=['Actions'], prefix='/actions')
 
 
 @router.get('', response_model=list[ActionOut])

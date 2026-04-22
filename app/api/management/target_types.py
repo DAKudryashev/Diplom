@@ -12,7 +12,7 @@ from app.models.distribution_type import DistributionTypeORM
 from app.db.session import get_db
 
 
-router = APIRouter(tags=['Target Types'], prefix='/rest/v1/target_types')
+router = APIRouter(tags=['Target Types'], prefix='/target_types')
 
 
 @router.post('', response_model=TargetTypeOut, status_code=status.HTTP_201_CREATED)

@@ -31,7 +31,7 @@ class Settings(BaseSettings):
     S3_REGION: str
     S3_PRESIGNED_URL_EXPIRATION: ClassVar[int] = 600  # секунды
 
-    app_name: ClassVar[str] = 'HawkBit-Analogue'
+    app_name: ClassVar[str] = 'Diplom OTA Server'
 
     class Config:
         env_file = ".env"

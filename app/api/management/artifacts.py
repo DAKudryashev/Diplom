@@ -12,7 +12,7 @@ from app.services.artifact_storage import StorageFactory
 router = APIRouter(tags=['Download Artifacts'])
 
 
-@router.get('/rest/v1/software_modules/{software_id}/artifacts/{artifact_id}/file',
+@router.get('/software_modules/{software_id}/artifacts/{artifact_id}/file',
             status_code=status.HTTP_200_OK)
 async def download_artifact(
     software_id: int,

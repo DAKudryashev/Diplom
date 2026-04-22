@@ -12,7 +12,7 @@ from app.models.distribution_type_software_type import distribution_type_softwar
 from app.models.distribution_type import DistributionTypeORM
 from app.models.distribution_set import DistributionSetORM
 
-router = APIRouter(tags=['Distribution Types'], prefix='/rest/v1/distribution_types')
+router = APIRouter(tags=['Distribution Set Types'], prefix='/distribution_types')
 
 
 @router.post('', response_model=DistributionTypeOut, status_code=status.HTTP_201_CREATED)
