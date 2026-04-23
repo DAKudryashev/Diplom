@@ -11,26 +11,30 @@ from app.db.session import get_db
 from app.models.target import TargetORM
 
 
-# Use PBKDF2-SHA256 for portability (no native deps) and to avoid bcrypt's 72-byte limit.
+# Используется PBKDF2 без нативных зависимостей
 pwd_context = CryptContext(schemes=["pbkdf2_sha256"], deprecated="auto")
 
 
 def generate_device_token() -> str:
-    """32-bit token for device auth"""
+    """Генерация токена устройства"""
     return secrets.token_urlsafe(32)
 
 
 def hash_token(token: str):
-    """safety token storage"""
+    """Хэш токена для хранения в БД"""
     return pwd_context.hash(token)
 
 
 def verify_token(plain_token: str, hashed_token: str) -> bool:
-    """Verify a plain token against its hash."""
+    """Проверка токена устройства"""
     return pwd_context.verify(plain_token, hashed_token)
 
 
 class TargetTokenAuth(HTTPBearer):
+    """
+        В Swagger отображается как TargetToken.
+        По факту клиент отправляет Authorization: Bearer <token>
+        """
     def __init__(self, auto_error: bool = True):
         super().__init__(
             auto_error=auto_error,
