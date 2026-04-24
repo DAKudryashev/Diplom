@@ -3,13 +3,15 @@ from __future__ import annotations
 from datetime import datetime, timezone
 
 from fastapi import HTTPException, status
-from sqlalchemy import update, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+
+from app.repositories.action import ActionRepository
+from app.repositories.artifact import ArtifactRepository
+from app.repositories.distribution_set import DistributionSetRepository
+from app.repositories.target import TargetRepository
 
 from app.models.target import TargetORM, TargetUpdateStatus
 from app.models.action import ActionORM, ActionStatus
-from app.models.distribution_set import DistributionSetORM
 from app.models.artifact import ArtifactORM
 
 from app.schemas.ddi import (
@@ -21,17 +23,17 @@ from app.schemas.ddi import (
     ConfirmationStatusResponse,
 )
 
-from app.repositories.action import ActionRepository
-
 
 class ActionService:
-    """
-    Бизнес-логика вокруг ActionORM для DDI controller endpoints.
-    """
+    """Бизнес-логика вокруг ActionORM для DDI controller endpoints"""
 
     def __init__(self, db: AsyncSession):
         self.db = db
-        self.repo = ActionRepository(db)
+        self.action_repo = ActionRepository(db)
+        self.artifact_repo = ArtifactRepository(db)
+        self.ds_repo = DistributionSetRepository(db)
+        self.target_repo = TargetRepository(db)
+
 
     @staticmethod
     def _ensure_controller_access(
@@ -58,7 +60,7 @@ class ActionService:
         Получить Action и убедиться,
         что он принадлежит текущему устройству.
         """
-        action = await self.repo.get(action_id)
+        action = await self.action_repo.get(action_id)
 
         if not action or action.target_id != target.id:
             raise HTTPException(
@@ -67,6 +69,7 @@ class ActionService:
             )
 
         return action
+
 
     @staticmethod
     def _build_action_response(
@@ -146,16 +149,10 @@ class ActionService:
         self._ensure_controller_access(target, controller_id)
 
         # Обновление времени последнего опроса
-        await self.db.execute(
-            update(TargetORM)
-            .where(TargetORM.id == target.id)
-            .values(
-                last_target_query_date=datetime.now(timezone.utc)
-            )
-        )
+        await self.target_repo.touch_last_query(target.id)
         await self.db.commit()
 
-        action = await self.repo.get_next_for_controller(target.id)
+        action = await self.action_repo.get_next_for_controller(target.id)
 
         if not action:
             return None
@@ -175,7 +172,7 @@ class ActionService:
 
         self._ensure_controller_access(target, controller_id)
 
-        action = await self.repo.get_action_details_by_id(action_id)
+        action = await self.action_repo.get_action_details_by_id(action_id)
 
         if not action or action.target_id != target.id:
             raise HTTPException(
@@ -200,14 +197,8 @@ class ActionService:
 
         self._ensure_controller_access(target, controller_id)
 
-        stmt = (
-            select(ArtifactORM)
-            .where(ArtifactORM.id == artifact_id)
-            .options(selectinload(ArtifactORM.software_module))
-        )
 
-        artifact = (await self.db.execute(stmt)).scalar_one_or_none()
-
+        artifact = await self.artifact_repo.get_with_software_module(artifact_id)
         if not artifact:
             raise HTTPException(404, "Artifact not found")
 
@@ -223,20 +214,9 @@ class ActionService:
                 "No distribution set assigned to this target",
             )
 
-        ds_stmt = (
-            select(DistributionSetORM)
-            .where(
-                DistributionSetORM.id ==
-                target.assigned_distribution_set_id
-            )
-            .options(
-                selectinload(
-                    DistributionSetORM.software_modules
-                )
-            )
+        ds = await self.ds_repo.get_with_software_modules(
+            target.assigned_distribution_set_id
         )
-
-        ds = (await self.db.execute(ds_stmt)).scalar_one()
 
         if artifact.software_module not in ds.software_modules:
             raise HTTPException(
@@ -244,7 +224,7 @@ class ActionService:
                 "Software module not part of the assigned distribution set",
             )
 
-        active_action = await self.repo.get_active_for_controller(
+        active_action = await self.action_repo.get_active_for_controller(
             target_id=target.id,
             distribution_id=target.assigned_distribution_set_id,
         )

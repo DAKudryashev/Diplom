@@ -13,9 +13,7 @@ from app.models.software_module import SoftwareModuleORM
 
 
 class ActionRepository:
-    """
-    Repository для работы с ActionORM.
-    """
+    """Repository для работы с ActionORM"""
 
     def __init__(self, db: AsyncSession):
         self.db = db

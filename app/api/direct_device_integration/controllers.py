@@ -32,7 +32,9 @@ router = APIRouter(
         204: {
             "model": None,
             "description": "No actions pending",
-        }
+        },
+        401: {"description": "Invalid device token"},
+        404: {"description": "Controller not found"},
     },
 )
 async def get_next_action(
@@ -62,6 +64,12 @@ async def get_next_action(
 @router.get(
     "/{controller_id}/deploymentBase/{action_id}",
     response_model=ActionResponse,
+    responses={
+        401: {"description": "Invalid device token"},
+        404: {
+            "description": "Controller not found or Action not found for this target"
+        },
+    },
 )
 async def get_action_details(
     controller_id: str,
@@ -83,7 +91,23 @@ async def get_action_details(
 
 
 @router.get(
-    "/{controller_id}/software_modules/{software_id}/artifacts/{artifact_id}"
+    "/{controller_id}/software_modules/{software_id}/artifacts/{artifact_id}",
+    responses={
+        401: {"description": "Invalid device token"},
+        403: {
+            "description": (
+                "Download forbidden: no assigned distribution set, "
+                "no active action, or module not allowed"
+            )
+        },
+        404: {
+            "description": (
+                "Controller not found, artifact not found, "
+                "or artifact not linked to software module"
+            )
+        },
+        500: {"description": "Unexpected storage configuration"},
+    },
 )
 async def download_artifact(
     controller_id: str,
@@ -134,6 +158,14 @@ async def download_artifact(
 @router.post(
     "/{controller_id}/deploymentBase/{action_id}/feedback",
     status_code=status.HTTP_200_OK,
+    responses={
+        200: {"description": "Feedback accepted"},
+        400: {"description": "Invalid status value"},
+        401: {"description": "Invalid device token"},
+        404: {
+            "description": "Controller not found or Action not found for this target"
+        },
+    },
 )
 async def post_feedback(
     controller_id: str,
@@ -162,6 +194,12 @@ async def post_feedback(
 @router.get(
     "/{controller_id}/confirmationBase/{action_id}",
     response_model=ConfirmationStatusResponse,
+    responses={
+        401: {"description": "Invalid device token"},
+        404: {
+            "description": "Controller not found or Action not found for this target"
+        },
+    },
 )
 async def get_confirmation_status(
     controller_id: str,
@@ -185,6 +223,15 @@ async def get_confirmation_status(
 @router.post(
     "/{controller_id}/confirmationBase/{action_id}/feedback",
     status_code=status.HTTP_200_OK,
+    responses={
+        200: {"description": "Confirmation accepted"},
+        400: {"description": "Invalid confirmation value"},
+        401: {"description": "Invalid device token"},
+        404: {
+            "description": "Controller not found or Action not found for this target"
+        },
+        409: {"description": "Action is not waiting for confirmation"},
+    },
 )
 async def post_confirmation_feedback(
     controller_id: str,
@@ -212,6 +259,14 @@ async def post_confirmation_feedback(
 @router.post(
     "/{controller_id}/cancelAction/{action_id}",
     status_code=status.HTTP_200_OK,
+    responses={
+        200: {"description": "Action cancelled"},
+        401: {"description": "Invalid device token"},
+        404: {
+            "description": "Controller not found or Action not found for this target"
+        },
+        409: {"description": "Action cannot be cancelled in current status"},
+    },
 )
 async def cancel_action_feedback(
     controller_id: str,
