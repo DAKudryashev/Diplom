@@ -6,9 +6,8 @@ from sqlalchemy.orm import selectinload
 from datetime import datetime, timezone
 
 from app.models.target import TargetORM, TargetUpdateStatus
-from app.models.action import ActionORM, ActionStatus
+from app.models.action import ActionStatus
 from app.models.distribution_set import DistributionSetORM
-from app.models.software_module import SoftwareModuleORM
 from app.models.artifact import ArtifactORM
 
 from app.schemas.ddi import (ActionResponse, ArtifactLink, DeploymentBase, FeedbackRequest,
@@ -17,6 +16,7 @@ from app.db.session import get_db
 from app.services.artifact_storage import StorageFactory
 from app.core.config import settings
 from app.core.security import authenticate_device
+from app.repositories.action import ActionRepository
 
 
 router = APIRouter(prefix='/controller', tags=['DDI Root Controller'])
@@ -48,29 +48,8 @@ async def get_next_action(controller_id: str,
     await db.commit()
 
     # Поиск Action для этого Target (сначала WAITING_FOR_CONFIRMATION, потом PENDING)
-    statement = (
-        select(ActionORM)
-        .where(
-            ActionORM.target_id == target.id,
-            ActionORM.status.in_([ActionStatus.PENDING, ActionStatus.WAITING_FOR_CONFIRMATION])
-        )
-        .order_by(
-            # Сначала ожидающие подтверждения, потом по весу (если есть) и дате создания
-            ActionORM.status.desc(),
-            ActionORM.weight.asc(),
-            ActionORM.created_at.asc()
-        )
-        .limit(1)
-        .options(
-            selectinload(ActionORM.distribution_set)
-            .selectinload(DistributionSetORM.software_modules)
-            .selectinload(SoftwareModuleORM.artifacts),
-            selectinload(ActionORM.distribution_set)
-            .selectinload(DistributionSetORM.software_modules)
-            .selectinload(SoftwareModuleORM.type)
-        )
-    )
-    action = (await db.execute(statement)).scalar_one_or_none()
+    repo = ActionRepository(db)
+    action = await repo.get_next_for_controller(target.id)
     if not action:
         return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -130,21 +109,10 @@ async def get_action_details(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Controller not found"
         )
+
     # Action
-    stmt = (
-        select(ActionORM)
-        .where(ActionORM.id == action_id)
-        .options(
-            selectinload(ActionORM.distribution_set)
-            .selectinload(DistributionSetORM.software_modules)
-            .selectinload(SoftwareModuleORM.artifacts),
-            selectinload(ActionORM.distribution_set)
-            .selectinload(DistributionSetORM.software_modules)
-            .selectinload(SoftwareModuleORM.type)
-        )
-    )
-    result = await db.execute(stmt)
-    action = result.scalar_one_or_none()
+    repo = ActionRepository(db)
+    action = await repo.get_action_details_by_id(action_id)
     if not action or action.target_id != target.id:
         raise HTTPException(404, "Action not found for this target")
 
@@ -231,16 +199,9 @@ async def download_artifact(
         raise HTTPException(403, "Software module not part of the assigned distribution set")
 
     # Для выгрузки должен быть соответствующий активный Action
-    active_action_stmt = (
-        select(ActionORM)
-        .where(
-            ActionORM.target_id == target.id,
-            ActionORM.distribution_set_id == target.assigned_distribution_set_id,
-            ActionORM.status.in_([ActionStatus.PENDING, ActionStatus.RUNNING])
-        )
-        .limit(1)
-    )
-    active_action = (await db.execute(active_action_stmt)).scalar_one_or_none()
+    repo = ActionRepository(db)
+    active_action = await repo.get_active_for_controller(target_id=target.id,
+                                                         distribution_id=target.assigned_distribution_set_id)
     if not active_action:
         raise HTTPException(status_code=403, detail="No active action that allows downloading this distribution set")
 
@@ -283,8 +244,10 @@ async def post_feedback(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Controller not found"
         )
+
     # Action
-    action = await db.get(ActionORM, action_id)
+    repo = ActionRepository(db)
+    action = await repo.get(action_id)
     if not action or action.target_id != target.id:
         raise HTTPException(404, "Action not found for this target")
 
@@ -333,8 +296,10 @@ async def get_confirmation_status(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Controller not found"
         )
+
     # Action
-    action = await db.get(ActionORM, action_id)
+    repo = ActionRepository(db)
+    action = await repo.get(action_id)
     if not action or action.target_id != target.id:
         raise HTTPException(404, "Action not found for this target")
 
@@ -366,12 +331,9 @@ async def post_confirmation_feedback(
             detail="Controller not found"
         )
     # Action
-    action_stmt = select(ActionORM).where(
-        ActionORM.id == action_id,
-        ActionORM.target_id == target.id
-    )
-    action = (await db.execute(action_stmt)).scalar_one_or_none()
-    if not action:
+    repo = ActionRepository(db)
+    action = await repo.get(action_id)
+    if not action or action.target_id != target.id:
         raise HTTPException(status_code=404, detail="Action not found for this target")
 
     # Action статус
@@ -411,7 +373,10 @@ async def cancel_action_feedback(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Controller not found"
         )
-    action = await db.get(ActionORM, action_id)
+
+    # Action
+    repo = ActionRepository(db)
+    action = await repo.get(action_id)
     if not action or action.target_id != target.id:
         raise HTTPException(404, "Action not found for this target")
 
