@@ -82,10 +82,6 @@ async def get_action_details(
     )
 
 
-# ==========================================================
-# DOWNLOAD ARTIFACT
-# ==========================================================
-
 @router.get(
     "/{controller_id}/software_modules/{software_id}/artifacts/{artifact_id}"
 )
@@ -212,10 +208,6 @@ async def post_confirmation_feedback(
 
     return {"status": "ok"}
 
-
-# ==========================================================
-# CANCEL ACTION
-# ==========================================================
 
 @router.post(
     "/{controller_id}/cancelAction/{action_id}",
