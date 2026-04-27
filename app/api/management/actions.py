@@ -19,7 +19,7 @@ async def get_actions(db: AsyncSession = Depends(get_db)) -> list[ActionOut]:
 
 @router.get('/{action_id}', response_model=ActionOut)
 async def get_action_by_id(action_id: int, db: AsyncSession = Depends(get_db)) -> ActionOut:
-    """Возвращает список существующих Actions"""
+    """Возвращает Action по его ID"""
     res = await db.execute(select(ActionORM).where(ActionORM.id==action_id))
     action = res.scalar_one_or_none()
     if not action:

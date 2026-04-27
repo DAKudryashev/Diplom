@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.target import TargetORM
@@ -26,3 +26,18 @@ class TargetRepository:
                 last_target_query_date=datetime.now(timezone.utc)
             )
         )
+
+    async def get_first_by_assigned_ds(
+            self,
+            assigned_ds_id: int
+    ) -> TargetORM | None:
+
+        stmt = (
+            select(TargetORM)
+            .where(
+                TargetORM.assigned_distribution_set_id == assigned_ds_id
+            )
+        )
+
+        result = await self.db.execute(stmt)
+        return result.first()

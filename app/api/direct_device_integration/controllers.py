@@ -25,6 +25,10 @@ router = APIRouter(
 )
 
 
+def get_service(db: AsyncSession = Depends(get_db)) -> ActionService:
+    return ActionService(db)
+
+
 @router.get(
     "/{controller_id}",
     response_model=ActionResponse | None,
@@ -40,15 +44,13 @@ router = APIRouter(
 async def get_next_action(
     controller_id: str,
     target: TargetORM = Depends(authenticate_device),
-    db: AsyncSession = Depends(get_db),
+    service: ActionService = Depends(get_service)
 ) -> ActionResponse | Response:
     """
     Устройство может запросить следующее действие.
     Возвращает действие со статусом PENDING или WAITING_FOR_CONFIRMATION.
     Если действий нет, возвращает 204 No Content.
     """
-
-    service = ActionService(db)
 
     result = await service.get_next_action_for_controller(
         target=target,
@@ -75,13 +77,11 @@ async def get_action_details(
     controller_id: str,
     action_id: int,
     target: TargetORM = Depends(authenticate_device),
-    db: AsyncSession = Depends(get_db),
+    service: ActionService = Depends(get_service)
 ) -> ActionResponse:
     """
     Устройство может обратиться, если локальные данные о выполняемом Action были утеряны.
     """
-
-    service = ActionService(db)
 
     return await service.get_action_details_for_controller(
         target=target,
@@ -114,14 +114,12 @@ async def download_artifact(
     software_id: int,
     artifact_id: int,
     target: TargetORM = Depends(authenticate_device),
-    db: AsyncSession = Depends(get_db),
+    service: ActionService = Depends(get_service)
 ):
     """
     Устройство скачивает файлы по этому эндпоинту. Допустимо скачивание, если соответствующее действие имеет
     статусы: pending, running.
     """
-
-    service = ActionService(db)
 
     artifact = await service.validate_artifact_download(
         target=target,
@@ -172,14 +170,12 @@ async def post_feedback(
     action_id: int,
     payload: FeedbackRequest,
     target: TargetORM = Depends(authenticate_device),
-    db: AsyncSession = Depends(get_db),
+    service: ActionService = Depends(get_service)
 ):
     """
     Устройство отправляет фидбек по процессу установки обновления. Допустимые статусы: running,
     finished, error.
     """
-
-    service = ActionService(db)
 
     await service.process_feedback(
         target=target,
@@ -205,13 +201,11 @@ async def get_confirmation_status(
     controller_id: str,
     action_id: int,
     target: TargetORM = Depends(authenticate_device),
-    db: AsyncSession = Depends(get_db),
+    service: ActionService = Depends(get_service)
 ) -> ConfirmationStatusResponse:
     """
     Устройство получает статусы подтверждения конкретного Action по action_id и controller_id.
     """
-
-    service = ActionService(db)
 
     return await service.get_confirmation_status(
         target=target,
@@ -238,13 +232,11 @@ async def post_confirmation_feedback(
     action_id: int,
     payload: ConfirmationRequest,
     target: TargetORM = Depends(authenticate_device),
-    db: AsyncSession = Depends(get_db),
+    service: ActionService = Depends(get_service)
 ):
     """
     Подтверждение (confirmed) или отклонение (denied) действия устройством.
     """
-
-    service = ActionService(db)
 
     await service.process_confirmation_feedback(
         target=target,
@@ -272,13 +264,11 @@ async def cancel_action_feedback(
     controller_id: str,
     action_id: int,
     target: TargetORM = Depends(authenticate_device),
-    db: AsyncSession = Depends(get_db),
+    service: ActionService = Depends(get_service)
 ):
     """
     Устройство запрашивает отмену действия.
     """
-
-    service = ActionService(db)
 
     await service.cancel_action(
         target=target,

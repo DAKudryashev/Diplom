@@ -1,9 +1,8 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
 
-from sqlalchemy import select, update
+from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -107,22 +106,25 @@ class ActionRepository:
         return result.scalar_one_or_none()
 
 
-    # async def get_by_distribution(self, distribution_id: int) -> list[ActionORM]:
-    #     """
-    #     Все действия для distribution set
-    #     """
-    #
-    #     stmt = select(ActionORM).where(
-    #         ActionORM.distribution_set_id == distribution_id,
-    #         ActionORM.status.in_([
-    #             ActionStatus.PENDING,
-    #             ActionStatus.RUNNING,
-    #             ActionStatus.WAITING_FOR_CONFIRMATION,
-    #         ])
-    #     )
-    #
-    #     result = await self.db.execute(stmt)
-    #     return result.scalars().all()
+    async def get_first_active_by_distribution(
+            self,
+            ds_id: int
+    ) -> list[ActionORM]:
+
+        stmt = (
+            select(ActionORM)
+            .where(
+                ActionORM.distribution_set_id == ds_id,
+                ActionORM.status.in_(
+                    [ActionStatus.PENDING,
+                     ActionStatus.RUNNING,
+                     ActionStatus.WAITING_FOR_CONFIRMATION]
+                )
+            )
+        )
+
+        result = await self.db.execute(stmt)
+        return result.scalars().all()
 
 
     # async def get_by_software_module(self, software_id: int) -> list[ActionORM]:
@@ -146,28 +148,6 @@ class ActionRepository:
     #
     #     result = await self.db.execute(stmt)
     #     return result.scalars().all()
-
-
-    # async def cancel_for_target(self, target_id: str) -> None:
-    #     """
-    #     Отмена всех активных действий устройства
-    #     """
-    #
-    #     await self.db.execute(
-    #         update(ActionORM)
-    #         .where(
-    #             ActionORM.target_id == target_id,
-    #             ActionORM.status.in_([
-    #                 ActionStatus.PENDING,
-    #                 ActionStatus.RUNNING,
-    #                 ActionStatus.WAITING_FOR_CONFIRMATION,
-    #             ])
-    #         )
-    #         .values(
-    #             status=ActionStatus.CANCELLED,
-    #             finished_at=datetime.now(timezone.utc),
-    #         )
-    #     )
 
 
     # async def reset_waiting_confirmation(self, target_id: str) -> None:

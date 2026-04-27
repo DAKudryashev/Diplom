@@ -18,6 +18,7 @@ class DistributionSetUpdate(BaseModel):
 
 class DistributionSetCreated(BaseModel):
     id: int
+    name: str
     version: str
     description: str | None
     locked: bool = False
