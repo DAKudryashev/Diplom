@@ -25,6 +25,21 @@ class ActionRepository:
         return await self.db.get(ActionORM, action_id)
 
 
+    async def get_all(self) -> list[ActionORM]:
+        """
+        Возвращает список всех ActionOrm в порядке создания
+        """
+        stmt = (
+            select(ActionORM)
+            .order_by(
+                ActionORM.created_at.desc()
+            )
+        )
+
+        result = await self.db.execute(stmt)
+        return result.scalars().all()
+
+
     async def get_next_for_controller(self, target_id: uuid.UUID) -> ActionORM | None:
         """
         Следующее действие для устройства в ddi.

@@ -1,27 +1,42 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
 
 from app.schemas.actions import ActionOut
 from app.db.session import get_db
-from app.models.action import ActionORM
+
+from app.services.action_service import ActionService
 
 
 router = APIRouter(tags=['Actions'], prefix='/actions')
 
 
-@router.get('', response_model=list[ActionOut])
-async def get_actions(db: AsyncSession = Depends(get_db)) -> list[ActionOut]:
+def get_service(db: AsyncSession = Depends(get_db)) -> ActionService:
+    return ActionService(db)
+
+
+@router.get(
+    "",
+    response_model=list[ActionOut],
+    status_code=status.HTTP_200_OK,
+    responses={
+        200: {"description": "List of Actions"},
+    },
+)
+async def get_actions(service: ActionService = Depends(get_service)) -> list[ActionOut]:
     """Возвращает список существующих Actions"""
-    res = await db.execute(select(ActionORM).order_by(ActionORM.created_at.desc()))
-    return [ActionOut.model_validate(action) for action in res.scalars().all()]
+    return await service.get_all()
 
 
-@router.get('/{action_id}', response_model=ActionOut)
-async def get_action_by_id(action_id: int, db: AsyncSession = Depends(get_db)) -> ActionOut:
+@router.get(
+    "/{action_id}",
+    response_model=ActionOut,
+    status_code=status.HTTP_200_OK,
+    responses={
+        200: {"description": "Action found"},
+        404: {"description": "Action not found"},
+        422: {"description": "Validation error"},
+    },
+)
+async def get_action_by_id(action_id: int, service: ActionService = Depends(get_service)) -> ActionOut:
     """Возвращает Action по его ID"""
-    res = await db.execute(select(ActionORM).where(ActionORM.id==action_id))
-    action = res.scalar_one_or_none()
-    if not action:
-        raise HTTPException(status_code=404, detail="Action not found")
-    return ActionOut.model_validate(action)
+    return await service.get_by_id(action_id)

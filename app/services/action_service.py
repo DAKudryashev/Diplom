@@ -22,10 +22,11 @@ from app.schemas.ddi import (
     ConfirmationRequest,
     ConfirmationStatusResponse,
 )
+from app.schemas.actions import ActionOut
 
 
 class ActionService:
-    """Бизнес-логика вокруг ActionORM для DDI controller endpoints"""
+    """Бизнес-логика вокруг ActionORM для DDI и Management endpoints."""
 
     def __init__(self, db: AsyncSession):
         self.db = db
@@ -34,6 +35,8 @@ class ActionService:
         self.ds_repo = DistributionSetRepository(db)
         self.target_repo = TargetRepository(db)
 
+
+    # --Helpers--
 
     @staticmethod
     def _ensure_controller_access(
@@ -136,6 +139,31 @@ class ActionService:
             status=action.status.value,
         )
 
+
+    # --Management--
+
+    async def get_all(self) -> list[ActionOut]:
+        """
+        Возвращает все существующие Actions
+        """
+
+        actions = await self.action_repo.get_all()
+        return [ActionOut.model_validate(action) for action in actions]
+
+
+    async def get_by_id(self, action_id) -> ActionOut:
+        """
+        Возвращает Action по id
+        """
+
+        action = await self.action_repo.get(action_id)
+        if not action:
+            raise HTTPException(status_code=404, detail="Action not found")
+
+        return ActionOut.model_validate(action)
+
+
+    # --DDI--
 
     async def get_next_action_for_controller(
         self,
