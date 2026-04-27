@@ -16,6 +16,7 @@ from app.schemas.ddi import (
 )
 
 from app.services.action_service import ActionService
+from app.services.artifact_service import ArtifactService
 from app.services.artifact_storage import StorageFactory
 
 
@@ -27,6 +28,10 @@ router = APIRouter(
 
 def get_service(db: AsyncSession = Depends(get_db)) -> ActionService:
     return ActionService(db)
+
+
+def get_artifact_service(db: AsyncSession = Depends(get_db)) -> ArtifactService:
+    return ArtifactService(db)
 
 
 @router.get(
@@ -93,18 +98,15 @@ async def get_action_details(
 @router.get(
     "/{controller_id}/software_modules/{software_id}/artifacts/{artifact_id}",
     responses={
+        200: {"description": "Artifact file stream"},
         401: {"description": "Invalid device token"},
         403: {
-            "description": (
-                "Download forbidden: no assigned distribution set, "
-                "no active action, or module not allowed"
-            )
+            "description":
+                "Download forbidden",
         },
         404: {
-            "description": (
-                "Controller not found, artifact not found, "
-                "or artifact not linked to software module"
-            )
+            "description":
+                "Controller, artifact or file not found",
         },
         500: {"description": "Unexpected storage configuration"},
     },
@@ -114,43 +116,19 @@ async def download_artifact(
     software_id: int,
     artifact_id: int,
     target: TargetORM = Depends(authenticate_device),
-    service: ActionService = Depends(get_service)
+    service: ArtifactService = Depends(get_artifact_service)
 ):
     """
     Устройство скачивает файлы по этому эндпоинту. Допустимо скачивание, если соответствующее действие имеет
     статусы: pending, running.
     """
 
-    artifact = await service.validate_artifact_download(
+    return await service.download_for_controller(
         target=target,
         controller_id=controller_id,
         software_id=software_id,
         artifact_id=artifact_id,
     )
-
-    storage = StorageFactory.get_storage()
-
-    # Выгрузка
-    if settings.STORAGE_KIND == "local":
-        file_path = settings.BASE_DIR / artifact.storage_path
-
-        return FileResponse(
-            path=file_path,
-            filename=artifact.filename,
-            media_type="application/octet-stream",
-        )
-
-    if settings.STORAGE_KIND == "s3":
-        return StreamingResponse(
-            storage.get_file_stream(artifact.storage_path),
-            media_type="application/octet-stream",
-            headers={
-                "Content-Disposition":
-                    f'attachment; filename="{artifact.filename}"'
-            },
-        )
-
-    raise RuntimeError("Unexpected STORAGE_KIND")
 
 
 @router.post(

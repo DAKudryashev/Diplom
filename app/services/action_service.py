@@ -211,61 +211,6 @@ class ActionService:
         return self._build_action_response(target, action)
 
 
-    async def validate_artifact_download(
-        self,
-        target: TargetORM,
-        controller_id: str,
-        software_id: int,
-        artifact_id: int,
-    ) -> ArtifactORM:
-        """
-        Проверка доступа к скачиванию артефакта.
-        Возвращает ArtifactORM если скачивание разрешено.
-        """
-
-        self._ensure_controller_access(target, controller_id)
-
-
-        artifact = await self.artifact_repo.get_with_software_module(artifact_id)
-        if not artifact:
-            raise HTTPException(404, "Artifact not found")
-
-        if artifact.software_module.id != software_id:
-            raise HTTPException(
-                404,
-                "Artifact not found for this software module",
-            )
-
-        if target.assigned_distribution_set_id is None:
-            raise HTTPException(
-                403,
-                "No distribution set assigned to this target",
-            )
-
-        ds = await self.ds_repo.get_with_software_modules(
-            target.assigned_distribution_set_id
-        )
-
-        if artifact.software_module not in ds.software_modules:
-            raise HTTPException(
-                403,
-                "Software module not part of the assigned distribution set",
-            )
-
-        active_action = await self.action_repo.get_active_for_controller(
-            target_id=target.id,
-            distribution_id=target.assigned_distribution_set_id,
-        )
-
-        if not active_action:
-            raise HTTPException(
-                403,
-                "No active action that allows downloading this distribution set",
-            )
-
-        return artifact
-
-
     async def process_feedback(
         self,
         target: TargetORM,

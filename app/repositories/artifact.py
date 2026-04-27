@@ -27,3 +27,21 @@ class ArtifactRepository:
 
         result = await self.db.execute(stmt)
         return result.scalar_one_or_none()
+
+
+    async def get_by_id_and_software_id(
+        self,
+        artifact_id: int,
+        software_id:int
+    ) -> ArtifactORM | None:
+
+        stmt = (
+            select(ArtifactORM)
+            .where(
+                ArtifactORM.id == artifact_id,
+                ArtifactORM.software_module_id == software_id
+            )
+        )
+
+        result = await self.db.execute(stmt)
+        return result.scalar_one_or_none()
