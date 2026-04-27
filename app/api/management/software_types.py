@@ -10,7 +10,7 @@ from app.models.software_module import SoftwareModuleORM
 from app.schemas.software_types import SoftwareTypeCreate, SoftwareTypeUpdate, SoftwareTypeOut
 
 
-router = APIRouter(tags=['Software Module Types'], prefix='/software_type')
+router = APIRouter(tags=['Software Modules Types'], prefix='/software_type')
 
 
 @router.post('', response_model=SoftwareTypeOut, status_code=status.HTTP_201_CREATED)
