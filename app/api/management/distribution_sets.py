@@ -225,7 +225,7 @@ async def unassign_software_from_distribution_set(
     await service.unassign_software(distribution_id, software_id)
 
 
-# Distribution Set Metadata
+# --Distribution Sets Metadata--
 
 @router.post(
     "/{distribution_id}/metadata",

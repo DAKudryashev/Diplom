@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from sqlalchemy import select, and_, update
+from sqlalchemy import select, and_, update, exists
 from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -72,29 +72,40 @@ class DistributionSetRepository:
         return result.scalars().all()
 
 
-    # async def get_with_software_modules_and_type(
-    #         self,
-    #         ds_id: int
-    # ) -> DistributionSetORM | None:
-    #
-    #     stmt = (
-    #         select(DistributionSetORM)
-    #         .where(
-    #             DistributionSetORM.id == ds_id,
-    #             DistributionSetORM.deleted == False
-    #         )
-    #         .options(
-    #             selectinload(
-    #                 DistributionSetORM.software_modules
-    #             ),
-    #             selectinload(
-    #                 DistributionSetORM.distribution_type
-    #             )
-    #         )
-    #     )
-    #
-    #     result = await self.db.execute(stmt)
-    #     return result.scalar_one_or_none()
+    async def is_exists_by_type_id(
+        self,
+        ds_type_id: int,
+    ) -> bool:
+        """Проверка существования DS с данным типом"""
+
+        stmt = (
+            exists(DistributionSetORM)
+            .where(
+                DistributionSetORM.distribution_type_id == ds_type_id,
+                DistributionSetORM.deleted == False
+            )
+        )
+
+        result = await self.db.execute(select(stmt))
+        return result.scalar()
+
+
+    async def is_exists_locked_by_type_id(
+        self,
+        ds_type_id: int,
+    ) -> bool:
+        """Проверка существования locked DS с данным типом"""
+        stmt = (
+            exists(DistributionSetORM)
+            .where(
+                DistributionSetORM.distribution_type_id == ds_type_id,
+                DistributionSetORM.deleted == False,
+                DistributionSetORM.locked == True
+            )
+        )
+
+        result = await self.db.execute(select(stmt))
+        return result.scalar()
 
 
     async def check_software_compatibility(
