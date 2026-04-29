@@ -1,101 +1,107 @@
-from fastapi import APIRouter, HTTPException, status, Depends
+from fastapi import APIRouter, status, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
-from datetime import datetime, timezone
 
 from app.db.session import get_db
-from app.models.software_type import SoftwareTypeORM
-from app.models.software_module import SoftwareModuleORM
 
-from app.schemas.software_types import SoftwareTypeCreate, SoftwareTypeUpdate, SoftwareTypeOut
+from app.schemas.software_types import (
+    SoftwareTypeCreate,
+    SoftwareTypeUpdate,
+    SoftwareTypeOut,
+)
+
+from app.services.software_type_service import SoftwareTypeService
 
 
-router = APIRouter(tags=['Software Modules Types'], prefix='/software_type')
+router = APIRouter(
+    tags=['Software Modules Types'],
+    prefix='/software_type'
+)
 
 
-@router.post('', response_model=SoftwareTypeOut, status_code=status.HTTP_201_CREATED)
-async def create_software_type(payload: SoftwareTypeCreate,
-                               db: AsyncSession = Depends(get_db)
-                               ) -> SoftwareTypeOut:
+def get_service(
+    db: AsyncSession = Depends(get_db)
+) -> SoftwareTypeService:
+    return SoftwareTypeService(db)
+
+
+@router.post(
+    '',
+    response_model=SoftwareTypeOut,
+    status_code=status.HTTP_201_CREATED,
+    responses={
+        201: {"description": "Software Type created"},
+        409: {"description": "Software Type name already exists"},
+    },
+)
+async def create_software_type(
+    payload: SoftwareTypeCreate,
+    service: SoftwareTypeService = Depends(get_service)
+) -> SoftwareTypeOut:
     """Создает тип Software Module."""
-    res = await db.execute(select(SoftwareTypeORM).where(SoftwareTypeORM.name==payload.name))
-    if res.scalar_one_or_none():
-        raise HTTPException(status_code=409, detail='Software Type name already exists')
-
-    software_type = SoftwareTypeORM(
-        name=payload.name,
-        description=payload.description,
-        max_assignments=payload.max_assignments
-    )
-
-    db.add(software_type)
-    await db.commit()
-    await db.refresh(software_type)
-
-    return SoftwareTypeOut.model_validate(software_type)
+    return await service.create(payload)
 
 
-@router.put('/{software_type_id}', response_model=SoftwareTypeOut, status_code=status.HTTP_200_OK)
-async def update_software_type(software_type_id: int,
-                               payload: SoftwareTypeUpdate,
-                               db: AsyncSession = Depends(get_db)
-                               ) -> SoftwareTypeOut:
+@router.put(
+    '/{software_type_id}',
+    response_model=SoftwareTypeOut,
+    status_code=status.HTTP_200_OK,
+    responses={
+        200: {"description": "Software Type updated"},
+        404: {"description": "Software Type not found"},
+        409: {"description": "Software Type name already exists"},
+    },
+)
+async def update_software_type(
+    software_type_id: int,
+    payload: SoftwareTypeUpdate,
+    service: SoftwareTypeService = Depends(get_service)
+) -> SoftwareTypeOut:
     """Обновляет параметры типа Software Module по его ID"""
-    res = await db.execute(select(SoftwareTypeORM).where(SoftwareTypeORM.id == software_type_id))
-    software_type = res.scalar_one_or_none()
-    if not software_type:
-        raise HTTPException(status_code=404, detail='Software Type not found')
-
-    # Проверка отсутствия дубликатов имени
-    res = await db.execute(select(SoftwareTypeORM).where(SoftwareTypeORM.name == payload.name))
-    if res.scalar_one_or_none():
-        raise HTTPException(status_code=409, detail='Software Type name already exists')
-
-    update_data = payload.model_dump(exclude_unset=True)
-    for key, value in update_data.items():
-        setattr(software_type, key, value)
-    software_type.updated_at = datetime.now(timezone.utc)
-
-    await db.commit()
-    await db.refresh(software_type)
-
-    return SoftwareTypeOut.model_validate(software_type)
+    return await service.update(software_type_id, payload)
 
 
-@router.get('', response_model=list[SoftwareTypeOut])
-async def get_software_types(db: AsyncSession = Depends(get_db)) -> list[SoftwareTypeOut]:
+@router.get(
+    '',
+    response_model=list[SoftwareTypeOut],
+    responses={
+        200: {"description": "List of Software Types"},
+    },
+)
+async def get_software_types(
+    service: SoftwareTypeService = Depends(get_service)
+) -> list[SoftwareTypeOut]:
     """Возвращает список типов Software Module."""
-    res = await db.execute(select(SoftwareTypeORM).order_by(SoftwareTypeORM.created_at.desc()))
-    return [SoftwareTypeOut.model_validate(software_type) for software_type in res.scalars().all()]
+    return await service.get_all()
 
 
-@router.get('/{software_type_id}', response_model=SoftwareTypeOut)
-async def get_software_type_by_id(software_type_id: int,
-                                  db: AsyncSession = Depends(get_db)
-                                  ) -> SoftwareTypeOut:
+@router.get(
+    '/{software_type_id}',
+    response_model=SoftwareTypeOut,
+    responses={
+        200: {"description": "Software Type found"},
+        404: {"description": "Software Type not found"},
+    },
+)
+async def get_software_type_by_id(
+    software_type_id: int,
+    service: SoftwareTypeService = Depends(get_service)
+) -> SoftwareTypeOut:
     """Возвращает Software Type по его id."""
-    res = await db.execute(select(SoftwareTypeORM).where(SoftwareTypeORM.id == software_type_id))
-    software_type = res.scalar_one_or_none()
-    if not software_type:
-        raise HTTPException(status_code=404, detail='Software Type not found')
-
-    return SoftwareTypeOut.model_validate(software_type)
+    return await service.get_by_id(software_type_id)
 
 
-@router.delete('/{software_type_id}', status_code=status.HTTP_204_NO_CONTENT)
-async def delete_software_type(software_type_id: int, db: AsyncSession = Depends(get_db)):
+@router.delete(
+    '/{software_type_id}',
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={
+        204: {"description": "Software Type deleted"},
+        404: {"description": "software Type not found"},
+        409: {"description": "Cannot delete Software Type in use"},
+    },
+)
+async def delete_software_type(
+    software_type_id: int,
+    service: SoftwareTypeService = Depends(get_service)
+):
     """Удаляет software Set Type."""
-    res = await db.execute(select(SoftwareTypeORM).where(SoftwareTypeORM.id == software_type_id))
-    software_type = res.scalar_one_or_none()
-    if not software_type:
-        raise HTTPException(status_code=404, detail='software Type not found')
-
-    statement = (select(SoftwareModuleORM)
-                 .where(SoftwareModuleORM.type_id == software_type_id)
-                 )
-    result = await db.execute(statement)
-    if result.first():
-        raise HTTPException(409, "Cannot delete Software Type in use")
-
-    await db.delete(software_type)
-    await db.commit()
+    await service.delete(software_type_id)

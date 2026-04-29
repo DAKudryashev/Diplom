@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from sqlalchemy import select, update
+from sqlalchemy import select, update, exists
 from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -57,6 +57,7 @@ class SoftwareRepository:
         result = await self.db.execute(stmt)
         return result.scalar_one_or_none()
 
+
     async def get_with_distributions(self, software_id: int) -> SoftwareModuleORM | None:
         """SM + Distribution Sets"""
 
@@ -72,6 +73,19 @@ class SoftwareRepository:
 
         result = await self.db.execute(stmt)
         return result.scalar_one_or_none()
+
+
+    async def is_exists_with_such_type(self, sm_type_id: int) -> bool:
+
+        stmt = (
+            exists(SoftwareModuleORM)
+            .where(
+                SoftwareModuleORM.type_id == sm_type_id
+            )
+        )
+
+        result = await self.db.execute(select(stmt))
+        return result.scalar()
 
 
     async def touch(self, software_id: int):
