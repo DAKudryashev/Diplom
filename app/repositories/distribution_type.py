@@ -57,6 +57,19 @@ class DistributionTypeRepository:
         return result.scalars().all()
 
 
+    async def get_many_by_ids(self, type_ids: list[int]) -> list[DistributionTypeORM]:
+
+        stmt = (
+            select(DistributionTypeORM)
+            .where(
+                DistributionTypeORM.id.in_(type_ids)
+            )
+        )
+
+        result = await self.db.execute(stmt)
+        return result.scalars().all()
+
+
     async def touch(self, ds_type_id: int):
         await self.db.execute(
             update(DistributionTypeORM)

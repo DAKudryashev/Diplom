@@ -6,7 +6,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, update, exists
 
 from app.models.software_type import SoftwareTypeORM
-from app.models.software_module import SoftwareModuleORM
 
 
 class SoftwareTypeRepository:
