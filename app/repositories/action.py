@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import select, exists
 from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -142,27 +142,27 @@ class ActionRepository:
         return result.scalars().all()
 
 
-    # async def get_by_software_module(self, software_id: int) -> list[ActionORM]:
-    #     """
-    #     Actions через join на modules
-    #     """
-    #
-    #     stmt = (
-    #         select(ActionORM)
-    #         .join(ActionORM.distribution_set)
-    #         .join(DistributionSetORM.software_modules)
-    #         .where(
-    #             SoftwareModuleORM.id == software_id,
-    #             ActionORM.status.in_([
-    #                 ActionStatus.PENDING,
-    #                 ActionStatus.RUNNING,
-    #                 ActionStatus.WAITING_FOR_CONFIRMATION,
-    #             ])
-    #         )
-    #     )
-    #
-    #     result = await self.db.execute(stmt)
-    #     return result.scalars().all()
+    async def is_active_exists_with_software_module(self, software_id: int) -> bool:
+        """
+        Возвращает флаг наличия активного Action с указанным Software.
+        """
+
+        stmt = (
+            exists(ActionORM)
+            .where(
+                ActionORM.status.in_(
+                    [ActionStatus.PENDING,
+                     ActionStatus.RUNNING,
+                     ActionStatus.WAITING_FOR_CONFIRMATION]
+                ),
+                ActionORM.distribution_set.has(
+                    DistributionSetORM.software_modules.any(SoftwareModuleORM.id == software_id)
+                )
+            )
+        )
+
+        result = await self.db.execute(select(stmt))
+        return result.scalar()
 
 
     # async def reset_waiting_confirmation(self, target_id: str) -> None:
