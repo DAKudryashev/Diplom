@@ -4,7 +4,7 @@ from sqlalchemy import String, Integer, ForeignKey, DateTime, func, Enum as SQLE
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
-# from app.models.rollout_group_targets import rollout_group_targets
+from app.models.rollout_group_targets import rollout_group_targets
 
 
 class RolloutGroupStatus(Enum):
@@ -23,7 +23,7 @@ class RolloutGroupORM(Base):
     rollout: Mapped["RolloutORM"] = relationship("RolloutORM", back_populates="groups")
 
     name: Mapped[str] = mapped_column(String(256), nullable=False)
-    group_index: Mapped[int] = mapped_column(Integer, nullable=False) # 0-based индекс для сортировки
+    group_index: Mapped[int] = mapped_column(Integer, nullable=False) # 0-based индекс для порядка
 
     status: Mapped[RolloutGroupStatus] = mapped_column(
         SQLEnum(RolloutGroupStatus, values_callable=lambda enum: [e.value for e in enum], create_constraint=False),
@@ -43,6 +43,8 @@ class RolloutGroupORM(Base):
         secondary=rollout_group_targets,
         back_populates="rollout_groups"
     )
+
+    # Связь с Action (действия, созданные для этой группы)
     actions: Mapped[list["ActionORM"]] = relationship(
         "ActionORM", back_populates="rollout_group"
     )

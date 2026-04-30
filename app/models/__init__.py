@@ -8,8 +8,8 @@ from app.models.target_metadata import TargetMetadataORM
 from app.models.distribution_metadata import DistributionSetMetadataORM
 from app.models.distribution_type import DistributionTypeORM
 from app.models.software_type import SoftwareTypeORM
-# from app.models.rollout import RolloutORM
-# from app.models.rollout_group import RolloutGroupORM
+from app.models.rollout import RolloutORM
+from app.models.rollout_group import RolloutGroupORM
 
 
 __all__ = [
@@ -22,7 +22,7 @@ __all__ = [
     "TargetMetadataORM",
     "DistributionSetMetadataORM",
     "DistributionTypeORM",
-    "SoftwareTypeORM"
-    # "RolloutORM",
-    # "RolloutGroupORM"
+    "SoftwareTypeORM",
+    "RolloutORM",
+    "RolloutGroupORM"
 ]

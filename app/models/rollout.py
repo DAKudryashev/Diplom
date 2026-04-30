@@ -15,7 +15,6 @@ class RolloutStatus(Enum):
     PAUSED = "paused"  # Поставлен на паузу
     FINISHED = "finished"  # Успешно завершен
     ERROR = "error"  # Ошибка выполнения
-    DELETING = "deleting"  # В процессе удаления
 
 
 class RolloutORM(Base):

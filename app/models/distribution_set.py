@@ -26,7 +26,7 @@ class DistributionSetORM(Base):
 
     distribution_type: Mapped[Optional["DistributionTypeORM"]] = relationship("DistributionTypeORM",
                                                                               back_populates="distributions")
-
+    # Связи с другими сущностями
     software_modules: Mapped[list["SoftwareModuleORM"]] = relationship(
         "SoftwareModuleORM",
         secondary=distribution_set_software_module,
@@ -42,10 +42,13 @@ class DistributionSetORM(Base):
         foreign_keys="[TargetORM.installed_distribution_set_id]",
         back_populates="installed_distribution_set"
     )
-    actions: Mapped[list["ActionORM"]] = relationship("ActionORM", back_populates="distribution_set")
-
+    actions: Mapped[list["ActionORM"]] = relationship(
+        "ActionORM", back_populates="distribution_set"
+    )
     distribution_metadata: Mapped[list["DistributionSetMetadataORM"]] = relationship(
         "DistributionSetMetadataORM", back_populates="distribution", cascade="all, delete-orphan"
     )
-    # rollouts: Mapped[list["RolloutORM"]] = relationship("RolloutORM", back_populates="distribution_set")
+    rollouts: Mapped[list["RolloutORM"]] = relationship(
+        "RolloutORM", back_populates="distribution_set"
+    )
 
