@@ -21,6 +21,14 @@ from app.api.responses import CREATED, OK, VALIDATION_ERROR, NOT_FOUND, CONFLICT
 router = APIRouter(tags=['Targets'], prefix='/targets')
 
 
+def get_service(db: AsyncSession = Depends(get_db)) -> TargetService:
+    return TargetService(db)
+
+
+def get_metadata_service(db: AsyncSession = Depends(get_db)) -> TargetMetadataService:
+    return TargetMetadataService(db)
+
+
 # --CRUD--
 
 @router.post(
@@ -33,9 +41,8 @@ router = APIRouter(tags=['Targets'], prefix='/targets')
         **VALIDATION_ERROR
     }
 )
-async def create_target(payload: TargetCreate, db: AsyncSession = Depends(get_db)) -> TargetCreated:
+async def create_target(payload: TargetCreate, service: TargetService = Depends(get_service)) -> TargetCreated:
     """Создает целевое устройство (Target)."""
-    service = TargetService(db)
     return await service.create_target(payload)
 
 
@@ -51,10 +58,9 @@ async def create_target(payload: TargetCreate, db: AsyncSession = Depends(get_db
 )
 async def update_target(controller_id: str,
                         payload: TargetUpdate,
-                        db: AsyncSession = Depends(get_db)
+                        service: TargetService = Depends(get_service)
                         ) -> TargetCreated:
     """Обновляет параметры Target."""
-    service = TargetService(db)
     return await service.update_target(controller_id, payload)
 
 
@@ -65,12 +71,11 @@ async def update_target(controller_id: str,
         **OK
     }
 )
-async def get_targets(db: AsyncSession = Depends(get_db)) -> list[TargetCreated]:
+async def get_targets(service: TargetService = Depends(get_service)) -> list[TargetCreated]:
     """
     Возвращает список всех целевых устройств в порядке создания
     (исключая мягко удаленные).
     """
-    service = TargetService(db)
     return await service.get_targets()
 
 
@@ -82,9 +87,8 @@ async def get_targets(db: AsyncSession = Depends(get_db)) -> list[TargetCreated]
         **NOT_FOUND
     }
 )
-async def get_target_by_id(controller_id: str, db: AsyncSession = Depends(get_db)) -> TargetCreated:
+async def get_target_by_id(controller_id: str, service: TargetService = Depends(get_service)) -> TargetCreated:
     """Возвращает девайс по controller_ID."""
-    service = TargetService(db)
     return await service.get_target_by_id(controller_id)
 
 
@@ -96,12 +100,11 @@ async def get_target_by_id(controller_id: str, db: AsyncSession = Depends(get_db
         **NOT_FOUND
     }
 )
-async def delete_target(controller_id: str, soft: bool = False, db: AsyncSession = Depends(get_db)):
+async def delete_target(controller_id: str, soft: bool = False, service: TargetService = Depends(get_service)):
     """
     Удаляет девайс по controller_ID (soft=true - оставит запись в БД, Actions отменяются;
     soft=false|null - полностью удалит устройство со всеми связанными Actions).
     """
-    service = TargetService(db)
     await service.delete_target(controller_id, soft)
 
 
@@ -119,10 +122,9 @@ async def delete_target(controller_id: str, soft: bool = False, db: AsyncSession
 )
 async def assign_target_type(controller_id: str,
                              payload: AssignedTType,
-                             db: AsyncSession = Depends(get_db)
+                             service: TargetService = Depends(get_service)
                              ) -> TargetCreated:
     """Назначает тип устройства (Target Type) на конкретное устройство (Target)."""
-    service = TargetService(db)
     return await service.assign_target_type(controller_id, payload)
 
 
@@ -135,9 +137,8 @@ async def assign_target_type(controller_id: str,
         status.HTTP_409_CONFLICT: {"description": "Target does not have assigned Target Type"}
     }
 )
-async def get_assigned_target_type(controller_id: str, db: AsyncSession = Depends(get_db)) -> TargetTypeOut:
+async def get_assigned_target_type(controller_id: str, service: TargetService = Depends(get_service)) -> TargetTypeOut:
     """Возвращает назначенный на конкретное устройство Target Type."""
-    service = TargetService(db)
     return await service.get_assigned_target_type(controller_id)
 
 
@@ -150,9 +151,8 @@ async def get_assigned_target_type(controller_id: str, db: AsyncSession = Depend
         **CONFLICT
     }
 )
-async def unassign_target_type(controller_id: str, db: AsyncSession = Depends(get_db)):
+async def unassign_target_type(controller_id: str, service: TargetService = Depends(get_service)):
     """Удаляет назначение Target Type на устройство (Target)."""
-    service = TargetService(db)
     await service.unassign_target_type(controller_id)
 
 
@@ -170,11 +170,10 @@ async def unassign_target_type(controller_id: str, db: AsyncSession = Depends(ge
 )
 async def assign_ds_to_target(controller_id: str,
                               payload: AssignedDSPut,
-                              db: AsyncSession = Depends(get_db)
+                              service: TargetService = Depends(get_service)
                               ) -> TargetCreated:
     """Назначает Distribution Set на целевое устройство (Target).
     Distribution Set и все назначенные на него Software Modules блокируются."""
-    service = TargetService(db)
     return await service.assign_ds_to_target(controller_id, payload)
 
 
@@ -186,9 +185,10 @@ async def assign_ds_to_target(controller_id: str,
         **NOT_FOUND
     }
 )
-async def get_assigned_distribution_set(controller_id: str, db: AsyncSession = Depends(get_db)) -> DistributionSetOut:
+async def get_assigned_distribution_set(controller_id: str,
+                                        service: TargetService = Depends(get_service)
+                                        ) -> DistributionSetOut:
     """Возвращает Distribution Set, назначенный на конкретный Target."""
-    service = TargetService(db)
     return await service.get_assigned_distribution_set(controller_id)
 
 
@@ -200,9 +200,8 @@ async def get_assigned_distribution_set(controller_id: str, db: AsyncSession = D
         **NOT_FOUND
     }
 )
-async def unassign_ds_from_target(controller_id: str, db: AsyncSession = Depends(get_db)):
+async def unassign_ds_from_target(controller_id: str, service: TargetService = Depends(get_service)):
     """Удаляет назначение Distribution Set на устройство."""
-    service = TargetService(db)
     await service.unassign_ds_from_target(controller_id)
 
 
@@ -216,9 +215,8 @@ async def unassign_ds_from_target(controller_id: str, db: AsyncSession = Depends
         **NOT_FOUND
     }
 )
-async def get_auto_confirm(controller_id: str, db: AsyncSession = Depends(get_db)) -> AutoconfirmStatus:
+async def get_auto_confirm(controller_id: str, service: TargetService = Depends(get_service)) -> AutoconfirmStatus:
     """Возвращает текущее значение AutoConfirm статуса на устройстве."""
-    service = TargetService(db)
     return await service.get_auto_confirm(controller_id)
 
 
@@ -233,10 +231,9 @@ async def get_auto_confirm(controller_id: str, db: AsyncSession = Depends(get_db
 )
 async def change_auto_confirm(controller_id: str,
                               patch: AutoconfirmStatus,
-                              db: AsyncSession = Depends(get_db)
+                              service: TargetService = Depends(get_service)
                               ) -> TargetAutoconfirm:
     """Обновляет значение AutoConfirm статуса на устройстве."""
-    service = TargetService(db)
     return await service.change_auto_confirm(controller_id, patch)
 
 
@@ -250,9 +247,8 @@ async def change_auto_confirm(controller_id: str,
         **NOT_FOUND
     }
 )
-async def get_targets_actions(controller_id: str, db: AsyncSession = Depends(get_db)) -> list[ActionOut]:
+async def get_targets_actions(controller_id: str, service: TargetService = Depends(get_service)) -> list[ActionOut]:
     """Возвращает всю историю Actions, вязанную с конкретным Target"""
-    service = TargetService(db)
     return await service.get_targets_actions(controller_id)
 
 
@@ -266,10 +262,9 @@ async def get_targets_actions(controller_id: str, db: AsyncSession = Depends(get
 )
 async def get_targets_action_status(controller_id: str,
                                     action_id: int,
-                                    db: AsyncSession = Depends(get_db)
+                                    service: TargetService = Depends(get_service)
                                     ) -> ActionStatusOut:
     """Возвращает статус конкретного Action, связанного с конкретным Target."""
-    service = TargetService(db)
     return await service.get_targets_action_status(controller_id, action_id)
 
 
@@ -290,10 +285,9 @@ async def get_targets_action_status(controller_id: str,
 async def create_list_of_target_metadata(
         payload: list[TargetMetadataCreate],
         controller_id: str,
-        db: AsyncSession = Depends(get_db)
+        service: TargetMetadataService = Depends(get_metadata_service)
 ) -> list[TargetMetadataOut]:
     """Создает метаданные для конкретного Target."""
-    service = TargetMetadataService(db)
     return await service.create_list_of_target_metadata(controller_id, payload)
 
 
@@ -305,9 +299,10 @@ async def create_list_of_target_metadata(
         **NOT_FOUND
     }
 )
-async def get_targets_metadata(controller_id: str, db: AsyncSession = Depends(get_db)) -> list[TargetMetadataOut]:
+async def get_targets_metadata(controller_id: str,
+                               service: TargetMetadataService = Depends(get_metadata_service)
+                               ) -> list[TargetMetadataOut]:
     """Возвращает все метаданные, привязанные к конкретному Target."""
-    service = TargetMetadataService(db)
     return await service.get_targets_metadata(controller_id)
 
 
@@ -324,10 +319,9 @@ async def update_metadata(
         payload: TargetMetadataUpdate,
         controller_id: str,
         metadata_key: str,
-        db: AsyncSession = Depends(get_db)
+        service: TargetMetadataService = Depends(get_metadata_service)
 ) -> TargetMetadataOut:
     """Обновляет значение metadata конкретного Target по key."""
-    service = TargetMetadataService(db)
     return await service.update_metadata(controller_id, metadata_key, payload)
 
 
@@ -341,10 +335,9 @@ async def update_metadata(
 )
 async def get_single_metadata(controller_id: str,
                               metadata_key: str,
-                              db: AsyncSession = Depends(get_db)
+                              service: TargetMetadataService = Depends(get_metadata_service)
                               ) -> TargetMetadataOut:
     """Возвращает metadata c Target по key."""
-    service = TargetMetadataService(db)
     return await service.get_single_metadata(controller_id, metadata_key)
 
 
@@ -359,8 +352,7 @@ async def get_single_metadata(controller_id: str,
 async def delete_targets_metadata(
         controller_id: str,
         metadata_key: str,
-        db: AsyncSession = Depends(get_db)
+        service: TargetMetadataService = Depends(get_metadata_service)
 ):
     """Удаляет metadata с конкретного Target по key."""
-    service = TargetMetadataService(db)
     await service.delete_targets_metadata(controller_id, metadata_key)
