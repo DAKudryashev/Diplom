@@ -11,6 +11,8 @@ from app.schemas.software_types import (
 
 from app.services.software_type_service import SoftwareTypeService
 
+from app.api.responses import CREATED, OK, VALIDATION_ERROR, NOT_FOUND, NO_CONTENT
+
 
 router = APIRouter(
     tags=['Software Modules Types'],
@@ -29,9 +31,10 @@ def get_service(
     response_model=SoftwareTypeOut,
     status_code=status.HTTP_201_CREATED,
     responses={
-        201: {"description": "Software Type created"},
-        409: {"description": "Software Type name already exists"},
-    },
+        **CREATED,
+        status.HTTP_409_CONFLICT: {"description": "Software Type name already exists"},
+        **VALIDATION_ERROR
+    }
 )
 async def create_software_type(
     payload: SoftwareTypeCreate,
@@ -46,10 +49,11 @@ async def create_software_type(
     response_model=SoftwareTypeOut,
     status_code=status.HTTP_200_OK,
     responses={
-        200: {"description": "Software Type updated"},
-        404: {"description": "Software Type not found"},
-        409: {"description": "Software Type name already exists"},
-    },
+        **OK,
+        **NOT_FOUND,
+        status.HTTP_409_CONFLICT: {"description": "Software Type name already exists"},
+        **VALIDATION_ERROR
+    }
 )
 async def update_software_type(
     software_type_id: int,
@@ -64,8 +68,8 @@ async def update_software_type(
     '',
     response_model=list[SoftwareTypeOut],
     responses={
-        200: {"description": "List of Software Types"},
-    },
+        **OK
+    }
 )
 async def get_software_types(
     service: SoftwareTypeService = Depends(get_service)
@@ -78,9 +82,9 @@ async def get_software_types(
     '/{software_type_id}',
     response_model=SoftwareTypeOut,
     responses={
-        200: {"description": "Software Type found"},
-        404: {"description": "Software Type not found"},
-    },
+        **OK,
+        **NOT_FOUND
+    }
 )
 async def get_software_type_by_id(
     software_type_id: int,
@@ -94,10 +98,10 @@ async def get_software_type_by_id(
     '/{software_type_id}',
     status_code=status.HTTP_204_NO_CONTENT,
     responses={
-        204: {"description": "Software Type deleted"},
-        404: {"description": "software Type not found"},
-        409: {"description": "Cannot delete Software Type in use"},
-    },
+        **NO_CONTENT,
+        **NOT_FOUND,
+        status.HTTP_409_CONFLICT: {"description": "Cannot delete Software Type in use"}
+    }
 )
 async def delete_software_type(
     software_type_id: int,

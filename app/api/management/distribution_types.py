@@ -13,11 +13,11 @@ from app.schemas.distribution_types import (
 
 from app.services.distribution_type_service import DistributionTypeService
 
+from app.api.responses import CREATED, OK, VALIDATION_ERROR, NOT_FOUND, NO_CONTENT
+
 
 router = APIRouter(
-    tags=["Distribution Set Types"],
-    prefix="/distribution_types",
-)
+    tags=["Distribution Set Types"], prefix="/distribution_types")
 
 
 def get_service(
@@ -31,10 +31,10 @@ def get_service(
     response_model=DistributionTypeOut,
     status_code=status.HTTP_201_CREATED,
     responses={
-        201: {"description": "Distribution Type created"},
-        409: {"description": "Distribution Type name already exists"},
-        422: {"description": "Validation error"},
-    },
+        **CREATED,
+        status.HTTP_409_CONFLICT: {"description": "Distribution Type name already exists"},
+        **VALIDATION_ERROR
+    }
 )
 async def create_distribution_type(
     payload: DistributionTypeCreate,
@@ -49,11 +49,11 @@ async def create_distribution_type(
     response_model=DistributionTypeOut,
     status_code=status.HTTP_200_OK,
     responses={
-        200: {"description": "Distribution Type updated"},
-        404: {"description": "Distribution Type not found"},
-        409: {"description": "Distribution Type name already exists"},
-        422: {"description": "Validation error"},
-    },
+        **OK,
+        **NOT_FOUND,
+        status.HTTP_409_CONFLICT: {"description": "Distribution Type name already exists"},
+        **VALIDATION_ERROR
+    }
 )
 async def update_distribution_type(
     distribution_type_id: int,
@@ -71,8 +71,8 @@ async def update_distribution_type(
     "",
     response_model=list[DistributionTypeOut],
     responses={
-        200: {"description": "List of Distribution Types"},
-    },
+        **OK
+    }
 )
 async def get_distribution_types(
     service: DistributionTypeService = Depends(get_service),
@@ -85,9 +85,9 @@ async def get_distribution_types(
     "/{distribution_type_id}",
     response_model=DistributionTypeOut,
     responses={
-        200: {"description": "Distribution Type found"},
-        404: {"description": "Distribution Type not found"},
-    },
+        **OK,
+        **NOT_FOUND
+    }
 )
 async def get_distribution_type_by_id(
     distribution_type_id: int,
@@ -101,15 +101,15 @@ async def get_distribution_type_by_id(
     "/{distribution_type_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     responses={
-        204: {"description": "Distribution Type deleted"},
-        404: {"description": "Distribution Type not found"},
-        409: {
+        **NO_CONTENT,
+        **NOT_FOUND,
+        status.HTTP_409_CONFLICT: {
             "description": (
                 "Cannot delete locked Distribution Type "
                 "or Distribution Type in use"
             )
-        },
-    },
+        }
+    }
 )
 async def delete_distribution_type(
     distribution_type_id: int,
@@ -123,15 +123,15 @@ async def delete_distribution_type(
     "/{distribution_type_id}/locked",
     status_code=status.HTTP_204_NO_CONTENT,
     responses={
-        204: {"description": "Distribution Type unlocked"},
-        404: {"description": "Distribution Type not found"},
-        409: {
+        **NO_CONTENT,
+        **NOT_FOUND,
+        status.HTTP_409_CONFLICT: {
             "description": (
                 "Distribution Type already unlocked "
                 "or linked Distributions are still locked"
             )
-        },
-    },
+        }
+    }
 )
 async def unlock_distribution_type(
     distribution_type_id: int,
@@ -145,11 +145,11 @@ async def unlock_distribution_type(
     "/{distribution_type_id}/software_module_types",
     status_code=status.HTTP_200_OK,
     responses={
-        200: {"description": "Links created or updated"},
-        404: {"description": "Distribution Set Type not found"},
-        409: {"description": "Some Software Module Types not found"},
-        422: {"description": "Validation error"},
-    },
+        **OK,
+        **NOT_FOUND,
+        status.HTTP_409_CONFLICT: {"description": "Some Software Module Types not found"},
+        **VALIDATION_ERROR
+    }
 )
 async def add_link_software_module_types(
     distribution_type_id: int,
@@ -167,9 +167,9 @@ async def add_link_software_module_types(
     "/{distribution_type_id}/software_module_types",
     response_model=list[SoftwareTypeWithMandatoryOut],
     responses={
-        200: {"description": "Linked Software Module Types"},
-        404: {"description": "Distribution set type not found"},
-    },
+        **OK,
+        **NOT_FOUND
+    }
 )
 async def get_linked_software_types(
     distribution_type_id: int,
@@ -183,15 +183,9 @@ async def get_linked_software_types(
     "/{distribution_type_id}/software_module_types/{software_type_id}",
     response_model=SoftwareTypeWithMandatoryOut,
     responses={
-        200: {"description": "Linked Software Module Type found"},
-        404: {
-            "description": (
-                "Distribution set type not found, "
-                "software module type not found, "
-                "or link not found"
-            )
-        },
-    },
+        **OK,
+        **NOT_FOUND
+    }
 )
 async def get_linked_software_type(
     distribution_type_id: int,
@@ -209,15 +203,9 @@ async def get_linked_software_type(
     "/{distribution_type_id}/software_module_types/{software_type_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     responses={
-        204: {"description": "Link deleted"},
-        404: {
-            "description": (
-                "Distribution set type not found, "
-                "software module type not found, "
-                "or link not found"
-            )
-        },
-    },
+        **OK,
+        **NOT_FOUND
+    }
 )
 async def delete_linked_software_type(
     distribution_type_id: int,

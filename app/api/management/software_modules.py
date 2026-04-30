@@ -15,11 +15,10 @@ from app.schemas.software_types import SoftwareTypeOut
 
 from app.services.software_module_service import SoftwareModuleService
 
+from app.api.responses import CREATED, OK, VALIDATION_ERROR, NOT_FOUND, CONFLICT, NO_CONTENT
 
-router = APIRouter(
-    tags=["Software Modules & Artifacts"],
-    prefix="/software_modules",
-)
+
+router = APIRouter(tags=["Software Modules & Artifacts"], prefix="/software_modules")
 
 
 def get_service(db: AsyncSession = Depends(get_db)) -> SoftwareModuleService:
@@ -31,8 +30,9 @@ def get_service(db: AsyncSession = Depends(get_db)) -> SoftwareModuleService:
     response_model=SoftwareModuleCreated,
     status_code=status.HTTP_201_CREATED,
     responses={
-        201: {"description": "Software Module created"},
-    },
+        **CREATED,
+        **VALIDATION_ERROR
+    }
 )
 async def create_software_module(
     payload: SoftwareModuleCreate,
@@ -47,9 +47,10 @@ async def create_software_module(
     response_model=SoftwareModuleOut,
     status_code=status.HTTP_200_OK,
     responses={
-        200: {"description": "Software Module updated"},
-        404: {"description": "Software Module not found"},
-    },
+        **OK,
+        **NOT_FOUND,
+        **VALIDATION_ERROR
+    }
 )
 async def update_software_module(
     payload: SoftwareModuleUpdate,
@@ -64,8 +65,8 @@ async def update_software_module(
     "",
     response_model=list[SoftwareModuleOut],
     responses={
-        200: {"description": "List of Software Modules"},
-    },
+        **OK
+    }
 )
 async def get_software_modules(
     service: SoftwareModuleService = Depends(get_service),
@@ -78,9 +79,9 @@ async def get_software_modules(
     "/{software_id}",
     response_model=SoftwareModuleOut,
     responses={
-        200: {"description": "Software Module found"},
-        404: {"description": "Software Module not found"},
-    },
+        **OK,
+        **NOT_FOUND
+    }
 )
 async def get_software_module_by_id(
     software_id: int,
@@ -94,10 +95,10 @@ async def get_software_module_by_id(
     "/{software_id}/locked",
     status_code=status.HTTP_204_NO_CONTENT,
     responses={
-        204: {"description": "Software Module unlocked"},
-        404: {"description": "Software module not found"},
-        409: {"description": "Already unlocked or assigned to locked Distribution Set"},
-    },
+        **NO_CONTENT,
+        **NOT_FOUND,
+        **CONFLICT
+    }
 )
 async def unlock_software_module(
     software_id: int,
@@ -114,10 +115,10 @@ async def unlock_software_module(
     "/{software_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     responses={
-        204: {"description": "Software Module deleted"},
-        404: {"description": "Software module not found"},
-        409: {"description": "Cannot delete locked Software Module"},
-    },
+        **NO_CONTENT,
+        **NOT_FOUND,
+        **CONFLICT
+    }
 )
 async def delete_software_module(
     software_id: int,
@@ -132,11 +133,11 @@ async def delete_software_module(
     response_model=ArtifactOut,
     status_code=status.HTTP_201_CREATED,
     responses={
-        201: {"description": "Artifact uploaded"},
-        404: {"description": "Software module not found"},
-        409: {"description": "Cannot add artifact to locked software module"},
-        500: {"description": "Upload failed"},
-    },
+        **CREATED,
+        **NOT_FOUND,
+        status.HTTP_409_CONFLICT: {"description": "Cannot add artifact to locked software module"},
+        status.HTTP_500_INTERNAL_SERVER_ERROR: {"description": "Upload failed"}
+    }
 )
 async def upload_artifact(
     software_id: int,
@@ -156,9 +157,9 @@ async def upload_artifact(
     "/{software_id}/artifacts",
     response_model=list[ArtifactOut],
     responses={
-        200: {"description": "Artifacts metadata list"},
-        404: {"description": "Software Module not found"},
-    },
+        **OK,
+        **NOT_FOUND
+    }
 )
 async def get_artifacts_metadata(
     software_id: int,
@@ -174,9 +175,9 @@ async def get_artifacts_metadata(
     "/{software_id}/artifacts/{artifact_id}",
     response_model=ArtifactOut,
     responses={
-        200: {"description": "Artifact metadata found"},
-        404: {"description": "Software module or Artifact not found"},
-    },
+        **OK,
+        **NOT_FOUND
+    }
 )
 async def get_artifact_metadata_by_id(
     software_id: int,
@@ -193,9 +194,9 @@ async def get_artifact_metadata_by_id(
     "/{software_id}/artifacts/{artifact_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     responses={
-        204: {"description": "Artifact deleted"},
-        404: {"description": "Software module or Artifact not found"},
-        409: {"description": "Cannot delete artifact from locked software module"},
+        **NO_CONTENT,
+        **NOT_FOUND,
+        status.HTTP_409_CONFLICT: {"description": "Cannot delete artifact from locked software module"},
     },
 )
 async def delete_artifact_by_id(
@@ -212,15 +213,11 @@ async def delete_artifact_by_id(
     response_model=SoftwareModuleOut,
     status_code=status.HTTP_200_OK,
     responses={
-        200: {"description": "Software Type assigned"},
-        404: {"description": "Software Module or Software Type not found"},
-        409: {
-            "description": (
-                "Software Module already has type "
-                "or used in active actions"
-            )
-        },
-    },
+        **OK,
+        **NOT_FOUND,
+        **CONFLICT,
+        **VALIDATION_ERROR
+    }
 )
 async def assign_software_module_type(
     software_id: int,
@@ -235,10 +232,10 @@ async def assign_software_module_type(
     "/{software_id}/software_type",
     response_model=SoftwareTypeOut,
     responses={
-        200: {"description": "Assigned Software Type"},
-        404: {"description": "Software Module or Software Type not found"},
-        409: {"description": "Software Module does not have assigned Software Type"},
-    },
+        **OK,
+        **NOT_FOUND,
+        status.HTTP_409_CONFLICT: {"description": "Software Module does not have assigned Software Type"}
+    }
 )
 async def get_assigned_software_type(
     software_id: int,
@@ -252,9 +249,9 @@ async def get_assigned_software_type(
     "/{software_id}/software_type",
     status_code=status.HTTP_204_NO_CONTENT,
     responses={
-        204: {"description": "Software Type unassigned"},
-        404: {"description": "Software Module or Software Type not found"},
-        409: {"description": "Software Module does not have assigned software Type"},
+        **NO_CONTENT,
+        **NOT_FOUND,
+        status.HTTP_409_CONFLICT: {"description": "Software Module does not have assigned software Type"},
     },
 )
 async def unassign_software_type(

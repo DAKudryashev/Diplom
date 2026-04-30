@@ -19,11 +19,10 @@ from app.services.distribution_metadata_service import DistributionMetadataServi
 
 from app.schemas.distribution_types import DistributionTypeOut
 
+from app.api.responses import CREATED, OK, VALIDATION_ERROR, NOT_FOUND, CONFLICT, NO_CONTENT
 
-router = APIRouter(
-    prefix="/distribution_sets",
-    tags=["Distribution Sets"],
-)
+
+router = APIRouter(prefix="/distribution_sets", tags=["Distribution Sets"])
 
 
 def get_service(db: AsyncSession = Depends(get_db)) -> DistributionSetService:
@@ -39,9 +38,9 @@ def get_metadata_service(db: AsyncSession = Depends(get_db)) -> DistributionMeta
     response_model=DistributionSetCreated,
     status_code=status.HTTP_201_CREATED,
     responses={
-        201: {"description": "Distribution Set created"},
-        422: {"description": "Validation error"},
-    },
+        **CREATED,
+        **VALIDATION_ERROR
+    }
 )
 async def create_distribution(
     payload: DistributionSetCreate,
@@ -55,10 +54,10 @@ async def create_distribution(
     "/{distribution_id}",
     response_model=DistributionSetOut,
     responses={
-        200: {"description": "Distribution Set updated"},
-        404: {"description": "Distribution not found"},
-        422: {"description": "Validation error"},
-    },
+        **OK,
+        **NOT_FOUND,
+        **VALIDATION_ERROR
+    }
 )
 async def update_distribution_set(
     distribution_id: int,
@@ -73,8 +72,8 @@ async def update_distribution_set(
     "",
     response_model=list[DistributionSetOut],
     responses={
-        200: {"description": "List of Distribution Sets"},
-    },
+        **OK
+    }
 )
 async def get_distributions(
     service: DistributionSetService = Depends(get_service)
@@ -87,9 +86,9 @@ async def get_distributions(
     "/{distribution_id}",
     response_model=DistributionSetOut,
     responses={
-        200: {"description": "Distribution Set found"},
-        404: {"description": "Distribution not found"},
-    },
+        **OK,
+        **NOT_FOUND
+    }
 )
 async def get_distribution_by_id(
     distribution_id: int,
@@ -103,10 +102,10 @@ async def get_distribution_by_id(
     "/{distribution_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     responses={
-        204: {"description": "Distribution Set deleted"},
-        404: {"description": "Distribution not found"},
-        409: {"description": "Distribution Set locked"},
-    },
+        **NO_CONTENT,
+        **NOT_FOUND,
+        status.HTTP_409_CONFLICT: {"description": "Distribution Set locked"}
+    }
 )
 async def delete_distribution_set(
     distribution_id: int,
@@ -120,10 +119,10 @@ async def delete_distribution_set(
     "/{distribution_id}/locked",
     status_code=status.HTTP_204_NO_CONTENT,
     responses={
-        204: {"description": "Distribution Set unlocked"},
-        404: {"description": "Distribution not found"},
-        409: {"description": "Unlock conflict"},
-    },
+        **NO_CONTENT,
+        **NOT_FOUND,
+        **CONFLICT
+    }
 )
 async def unlock_distribution_set(
     distribution_id: int,
@@ -139,10 +138,11 @@ async def unlock_distribution_set(
     "/{distribution_id}/distribution_type",
     response_model=DistributionSetOut,
     responses={
-        200: {"description": "Distribution Type assigned"},
-        404: {"description": "Distribution or type not found"},
-        409: {"description": "Conflict"},
-    },
+        **OK,
+        **NOT_FOUND,
+        **CONFLICT,
+        **VALIDATION_ERROR
+    }
 )
 async def assign_distribution_set_type(
     distribution_id: int,
@@ -157,10 +157,10 @@ async def assign_distribution_set_type(
     "/{distribution_id}/distribution_type",
     response_model=DistributionTypeOut,
     responses={
-        200: {"description": "Assigned Distribution Type"},
-        404: {"description": "Distribution or type not found"},
-        409: {"description": "Distribution Set has no assigned type"},
-    },
+        **OK,
+        **NOT_FOUND,
+        status.HTTP_409_CONFLICT: {"description": "Distribution Set has no assigned type"}
+    }
 )
 async def get_assigned_distribution_type(
     distribution_id: int,
@@ -174,10 +174,10 @@ async def get_assigned_distribution_type(
     "/{distribution_id}/distribution_type",
     status_code=status.HTTP_204_NO_CONTENT,
     responses={
-        204: {"description": "Distribution Type unassigned"},
-        404: {"description": "Distribution or type not found"},
-        409: {"description": "Conflict"},
-    },
+        **NO_CONTENT,
+        **NOT_FOUND,
+        **CONFLICT
+    }
 )
 async def unassign_distribution_set_type(
     distribution_id: int,
@@ -193,10 +193,11 @@ async def unassign_distribution_set_type(
     "/{distribution_id}/assigned_software_modules",
     response_model=DistributionSetOut,
     responses={
-        200: {"description": "Software Module assigned"},
-        404: {"description": "Distribution or software not found"},
-        409: {"description": "Conflict"},
-    },
+        **OK,
+        **NOT_FOUND,
+        **CONFLICT,
+        **VALIDATION_ERROR
+    }
 )
 async def assign_software_to_distribution_set(
     distribution_id: int,
@@ -211,10 +212,10 @@ async def assign_software_to_distribution_set(
     "/{distribution_id}/assigned_software_modules/{software_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     responses={
-        204: {"description": "Software Module unassigned"},
-        404: {"description": "Distribution or software not found"},
-        409: {"description": "Conflict"},
-    },
+        **NO_CONTENT,
+        **NOT_FOUND,
+        **CONFLICT
+    }
 )
 async def unassign_software_from_distribution_set(
     distribution_id: int,
@@ -232,11 +233,12 @@ async def unassign_software_from_distribution_set(
     response_model=list[DistributionMetadataOut],
     status_code=status.HTTP_201_CREATED,
     responses={
-        201: {"description": "Metadata created"},
-        400: {"description": "Duplicate keys in request"},
-        404: {"description": "Distribution not found"},
-        409: {"description": "Metadata keys already exist"},
-    },
+        **CREATED,
+        status.HTTP_400_BAD_REQUEST: {"description": "Duplicate keys in request"},
+        **VALIDATION_ERROR,
+        **NOT_FOUND,
+        status.HTTP_409_CONFLICT: {"description": "Metadata keys already exist"},
+    }
 )
 async def create_list_of_target_metadata(
     distribution_id: int,
@@ -251,9 +253,9 @@ async def create_list_of_target_metadata(
     "/{distribution_id}/metadata",
     response_model=list[DistributionMetadataOut],
     responses={
-        200: {"description": "Metadata list"},
-        404: {"description": "Distribution not found"},
-    },
+        **OK,
+        **NOT_FOUND
+    }
 )
 async def get_targets_metadata(
     distribution_id: int,
@@ -267,9 +269,10 @@ async def get_targets_metadata(
     "/{distribution_id}/metadata/{metadata_key}",
     response_model=DistributionMetadataOut,
     responses={
-        200: {"description": "Metadata updated"},
-        404: {"description": "Distribution or metadata not found"},
-    },
+        **OK,
+        **NOT_FOUND,
+        **VALIDATION_ERROR
+    }
 )
 async def update_metadata(
     distribution_id: int,
@@ -289,9 +292,9 @@ async def update_metadata(
     "/{distribution_id}/metadata/{metadata_key}",
     response_model=DistributionMetadataOut,
     responses={
-        200: {"description": "Metadata found"},
-        404: {"description": "Distribution or metadata not found"},
-    },
+        **OK,
+        **NOT_FOUND
+    }
 )
 async def get_single_metadata(
     distribution_id: int,
@@ -309,9 +312,9 @@ async def get_single_metadata(
     "/{distribution_id}/metadata/{metadata_key}",
     status_code=status.HTTP_204_NO_CONTENT,
     responses={
-        204: {"description": "Metadata deleted"},
-        404: {"description": "Distribution or metadata not found"},
-    },
+        **NO_CONTENT,
+        **NOT_FOUND
+    }
 )
 async def delete_targets_metadata(
     distribution_id: int,

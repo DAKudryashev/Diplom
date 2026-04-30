@@ -1,10 +1,8 @@
 from fastapi import APIRouter, Depends, Response, status
-from fastapi.responses import FileResponse, StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
 from app.core.security import authenticate_device
-from app.core.config import settings
 
 from app.models.target import TargetORM
 
@@ -17,7 +15,8 @@ from app.schemas.ddi import (
 
 from app.services.action_service import ActionService
 from app.services.artifact_service import ArtifactService
-from app.services.artifact_storage import StorageFactory
+
+from app.api.responses import FORBIDDEN, UNAUTHORIZED, NOT_FOUND, INTERNAL_ERROR
 
 
 router = APIRouter(
@@ -38,13 +37,16 @@ def get_artifact_service(db: AsyncSession = Depends(get_db)) -> ArtifactService:
     "/{controller_id}",
     response_model=ActionResponse | None,
     responses={
-        204: {
+        status.HTTP_200_OK: {
+            "description": "Action deployment"
+        },
+        status.HTTP_204_NO_CONTENT: {
             "model": None,
             "description": "No actions pending",
         },
-        401: {"description": "Invalid device token"},
-        404: {"description": "Controller not found"},
-    },
+        **UNAUTHORIZED,
+        **NOT_FOUND
+    }
 )
 async def get_next_action(
     controller_id: str,
@@ -72,11 +74,9 @@ async def get_next_action(
     "/{controller_id}/deploymentBase/{action_id}",
     response_model=ActionResponse,
     responses={
-        401: {"description": "Invalid device token"},
-        404: {
-            "description": "Controller not found or Action not found for this target"
-        },
-    },
+        **UNAUTHORIZED,
+        **NOT_FOUND
+    }
 )
 async def get_action_details(
     controller_id: str,
@@ -99,17 +99,11 @@ async def get_action_details(
     "/{controller_id}/software_modules/{software_id}/artifacts/{artifact_id}",
     responses={
         200: {"description": "Artifact file stream"},
-        401: {"description": "Invalid device token"},
-        403: {
-            "description":
-                "Download forbidden",
-        },
-        404: {
-            "description":
-                "Controller, artifact or file not found",
-        },
-        500: {"description": "Unexpected storage configuration"},
-    },
+        **UNAUTHORIZED,
+        **FORBIDDEN,
+        **NOT_FOUND,
+        **INTERNAL_ERROR
+    }
 )
 async def download_artifact(
     controller_id: str,
@@ -135,13 +129,11 @@ async def download_artifact(
     "/{controller_id}/deploymentBase/{action_id}/feedback",
     status_code=status.HTTP_200_OK,
     responses={
-        200: {"description": "Feedback accepted"},
-        400: {"description": "Invalid status value"},
-        401: {"description": "Invalid device token"},
-        404: {
-            "description": "Controller not found or Action not found for this target"
-        },
-    },
+        status.HTTP_200_OK: {"description": "Feedback accepted"},
+        status.HTTP_400_BAD_REQUEST: {"description": "Invalid status value"},
+        **UNAUTHORIZED,
+        **NOT_FOUND
+    }
 )
 async def post_feedback(
     controller_id: str,
@@ -169,11 +161,9 @@ async def post_feedback(
     "/{controller_id}/confirmationBase/{action_id}",
     response_model=ConfirmationStatusResponse,
     responses={
-        401: {"description": "Invalid device token"},
-        404: {
-            "description": "Controller not found or Action not found for this target"
-        },
-    },
+        **UNAUTHORIZED,
+        **NOT_FOUND
+    }
 )
 async def get_confirmation_status(
     controller_id: str,
@@ -196,14 +186,12 @@ async def get_confirmation_status(
     "/{controller_id}/confirmationBase/{action_id}/feedback",
     status_code=status.HTTP_200_OK,
     responses={
-        200: {"description": "Confirmation accepted"},
-        400: {"description": "Invalid confirmation value"},
-        401: {"description": "Invalid device token"},
-        404: {
-            "description": "Controller not found or Action not found for this target"
-        },
-        409: {"description": "Action is not waiting for confirmation"},
-    },
+        status.HTTP_200_OK: {"description": "Confirmation accepted"},
+        status.HTTP_400_BAD_REQUEST: {"description": "Invalid confirmation value"},
+        **UNAUTHORIZED,
+        **NOT_FOUND,
+        status.HTTP_409_CONFLICT: {"description": "Action is not waiting for confirmation"}
+    }
 )
 async def post_confirmation_feedback(
     controller_id: str,
@@ -230,13 +218,11 @@ async def post_confirmation_feedback(
     "/{controller_id}/cancelAction/{action_id}",
     status_code=status.HTTP_200_OK,
     responses={
-        200: {"description": "Action cancelled"},
-        401: {"description": "Invalid device token"},
-        404: {
-            "description": "Controller not found or Action not found for this target"
-        },
-        409: {"description": "Action cannot be cancelled in current status"},
-    },
+        status.HTTP_200_OK: {"description": "Action cancelled"},
+        **UNAUTHORIZED,
+        **NOT_FOUND,
+        status.HTTP_409_CONFLICT: {"description": "Action cannot be cancelled in current status"}
+    }
 )
 async def cancel_action_feedback(
     controller_id: str,

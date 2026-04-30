@@ -13,6 +13,8 @@ from app.schemas.distribution_types import DistributionTypeOut
 
 from app.services.target_type_service import TargetTypeService
 
+from app.api.responses import CREATED, OK, VALIDATION_ERROR, NOT_FOUND, CONFLICT, NO_CONTENT
+
 
 router = APIRouter(tags=['Target Types'], prefix='/target_types')
 
@@ -26,8 +28,9 @@ def get_service(db: AsyncSession = Depends(get_db)):
     response_model=TargetTypeOut,
     status_code=status.HTTP_201_CREATED,
     responses={
-        201: {"description": "Target Type created"},
-        409: {"description": "Target type name already exists"},
+        **CREATED,
+        status.HTTP_409_CONFLICT: {"description": "Target type name already exists"},
+        **VALIDATION_ERROR
     }
 )
 async def create_target_type(
@@ -43,9 +46,10 @@ async def create_target_type(
     response_model=TargetTypeOut,
     status_code=status.HTTP_200_OK,
     responses={
-        200: {"description": "Target Type updated"},
-        404: {"description": "Target Type not found"},
-        409: {"description": "Target type name already exists"},
+        **OK,
+        **NOT_FOUND,
+        status.HTTP_409_CONFLICT: {"description": "Target type name already exists"},
+        **VALIDATION_ERROR
     }
 )
 async def update_target_type(
@@ -61,7 +65,7 @@ async def update_target_type(
     '',
     response_model=list[TargetTypeOut],
     responses={
-        200: {"description": "List of target types"},
+        **OK
     }
 )
 async def get_target_types(
@@ -75,8 +79,8 @@ async def get_target_types(
     '/{target_type_id}',
     response_model=TargetTypeOut,
     responses={
-        200: {"description": "Target Type found"},
-        404: {"description": "Target Type not found"},
+        **OK,
+        **NOT_FOUND
     }
 )
 async def get_target_type_by_id(
@@ -91,9 +95,9 @@ async def get_target_type_by_id(
     '/{target_type_id}',
     status_code=status.HTTP_204_NO_CONTENT,
     responses={
-        204: {"description": "Target Type deleted"},
-        404: {"description": "Target Type not found"},
-        409: {"description": "Cannot delete locked/in use Target Type"},
+        **NO_CONTENT,
+        **NOT_FOUND,
+        **CONFLICT
     }
 )
 async def delete_target_type(
@@ -108,9 +112,9 @@ async def delete_target_type(
     '/{target_type_id}/locked',
     status_code=status.HTTP_204_NO_CONTENT,
     responses={
-        204: {"description": "Target Type unlocked"},
-        404: {"description": "Target Type not found"},
-        409: {"description": "Unlock conflict"},
+        **NO_CONTENT,
+        **NOT_FOUND,
+        **CONFLICT
     }
 )
 async def unlock_target_type(
@@ -126,9 +130,10 @@ async def unlock_target_type(
     response_model=list[DistributionTypeOut],
     status_code=status.HTTP_201_CREATED,
     responses={
-        201: {"description": "Compatibility added"},
-        404: {"description": "Target Type not found"},
-        409: {"description": "Some distribution set types not found"},
+        **CREATED,
+        **NOT_FOUND,
+        status.HTTP_409_CONFLICT: {"description": "Some distribution set types not found"},
+        **VALIDATION_ERROR
     }
 )
 async def add_compatible_distribution_set_types(
@@ -146,8 +151,8 @@ async def add_compatible_distribution_set_types(
     '/{target_type_id}/compatible_DS_types',
     response_model=list[DistributionTypeOut],
     responses={
-        200: {"description": "Compatible distribution types list"},
-        404: {"description": "Target Type not found"},
+        **OK,
+        **NOT_FOUND
     }
 )
 async def get_compatible_distribution_set_types(
@@ -161,13 +166,8 @@ async def get_compatible_distribution_set_types(
     '/{target_type_id}/compatible_DS_types/{ds_type_id}',
     status_code=status.HTTP_204_NO_CONTENT,
     responses={
-        204: {"description": "Compatibility removed"},
-        404: {
-            "description": (
-                "Target Type / Distribution Set Type / "
-                "Compatibility relationship not found"
-            )
-        },
+        **NO_CONTENT,
+        **NOT_FOUND
     }
 )
 async def delete_compatible_distribution_set_type(

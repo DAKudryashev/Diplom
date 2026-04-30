@@ -6,6 +6,8 @@ from app.db.session import get_db
 
 from app.services.action_service import ActionService
 
+from app.api.responses import OK, NOT_FOUND, VALIDATION_ERROR
+
 
 router = APIRouter(tags=['Actions'], prefix='/actions')
 
@@ -19,8 +21,8 @@ def get_service(db: AsyncSession = Depends(get_db)) -> ActionService:
     response_model=list[ActionOut],
     status_code=status.HTTP_200_OK,
     responses={
-        200: {"description": "List of Actions"},
-    },
+        **OK
+    }
 )
 async def get_actions(service: ActionService = Depends(get_service)) -> list[ActionOut]:
     """Возвращает список существующих Actions"""
@@ -32,10 +34,10 @@ async def get_actions(service: ActionService = Depends(get_service)) -> list[Act
     response_model=ActionOut,
     status_code=status.HTTP_200_OK,
     responses={
-        200: {"description": "Action found"},
-        404: {"description": "Action not found"},
-        422: {"description": "Validation error"},
-    },
+        **OK,
+        **NOT_FOUND,
+        **VALIDATION_ERROR
+    }
 )
 async def get_action_by_id(action_id: int, service: ActionService = Depends(get_service)) -> ActionOut:
     """Возвращает Action по его ID"""

@@ -15,6 +15,8 @@ from app.db.session import get_db
 from app.services.target_service import TargetService
 from app.services.target_metadata_service import TargetMetadataService
 
+from app.api.responses import CREATED, OK, VALIDATION_ERROR, NOT_FOUND, CONFLICT, NO_CONTENT
+
 
 router = APIRouter(tags=['Targets'], prefix='/targets')
 
@@ -26,8 +28,9 @@ router = APIRouter(tags=['Targets'], prefix='/targets')
     response_model=TargetCreated,
     status_code=status.HTTP_201_CREATED,
     responses={
-        201: {"description": "Target created"},
-        409: {"description": "controller_id already exists"},
+        **CREATED,
+        status.HTTP_409_CONFLICT: {"description": "controller_id already exists"},
+        **VALIDATION_ERROR
     }
 )
 async def create_target(payload: TargetCreate, db: AsyncSession = Depends(get_db)) -> TargetCreated:
@@ -40,9 +43,10 @@ async def create_target(payload: TargetCreate, db: AsyncSession = Depends(get_db
     '/{controller_id}',
     response_model=TargetCreated,
     responses={
-        200: {"description": "Target updated"},
-        404: {"description": "Target not found"},
-        409: {"description": "Target with such controller_id already exists"},
+        **OK,
+        **NOT_FOUND,
+        status.HTTP_409_CONFLICT: {"description": "Target with such controller_id already exists"},
+        **VALIDATION_ERROR
     }
 )
 async def update_target(controller_id: str,
@@ -57,7 +61,9 @@ async def update_target(controller_id: str,
 @router.get(
     '',
     response_model=list[TargetCreated],
-    responses={200: {"description": "Targets list"}}
+    responses={
+        **OK
+    }
 )
 async def get_targets(db: AsyncSession = Depends(get_db)) -> list[TargetCreated]:
     """
@@ -72,8 +78,8 @@ async def get_targets(db: AsyncSession = Depends(get_db)) -> list[TargetCreated]
     '/{controller_id}',
     response_model=TargetCreated,
     responses={
-        200: {"description": "Target found"},
-        404: {"description": "Target not found"},
+        **OK,
+        **NOT_FOUND
     }
 )
 async def get_target_by_id(controller_id: str, db: AsyncSession = Depends(get_db)) -> TargetCreated:
@@ -86,8 +92,8 @@ async def get_target_by_id(controller_id: str, db: AsyncSession = Depends(get_db
     '/{controller_id}',
     status_code=status.HTTP_204_NO_CONTENT,
     responses={
-        204: {"description": "Target deleted"},
-        404: {"description": "Target not found"},
+        **NO_CONTENT,
+        **NOT_FOUND
     }
 )
 async def delete_target(controller_id: str, soft: bool = False, db: AsyncSession = Depends(get_db)):
@@ -105,9 +111,10 @@ async def delete_target(controller_id: str, soft: bool = False, db: AsyncSession
     '/{controller_id}/target_type',
     response_model=TargetCreated,
     responses={
-        200: {"description": "Target type assigned"},
-        404: {"description": "Target or Target Type not found"},
-        409: {"description": "Conflict with assignment"},
+        **OK,
+        **NOT_FOUND,
+        **CONFLICT,
+        **VALIDATION_ERROR
     }
 )
 async def assign_target_type(controller_id: str,
@@ -123,9 +130,9 @@ async def assign_target_type(controller_id: str,
     '/{controller_id}/target_type',
     response_model=TargetTypeOut,
     responses={
-        200: {"description": "Target type returned"},
-        404: {"description": "Target or Target Type not found"},
-        409: {"description": "Target does not have assigned Target Type"},
+        **OK,
+        **NOT_FOUND,
+        status.HTTP_409_CONFLICT: {"description": "Target does not have assigned Target Type"}
     }
 )
 async def get_assigned_target_type(controller_id: str, db: AsyncSession = Depends(get_db)) -> TargetTypeOut:
@@ -138,9 +145,9 @@ async def get_assigned_target_type(controller_id: str, db: AsyncSession = Depend
     '/{controller_id}/target_type',
     status_code=status.HTTP_204_NO_CONTENT,
     responses={
-        204: {"description": "Target type unassigned"},
-        404: {"description": "Target or Target Type not found"},
-        409: {"description": "Conflict"},
+        **NO_CONTENT,
+        **NOT_FOUND,
+        **CONFLICT
     }
 )
 async def unassign_target_type(controller_id: str, db: AsyncSession = Depends(get_db)):
@@ -155,9 +162,10 @@ async def unassign_target_type(controller_id: str, db: AsyncSession = Depends(ge
     '/{controller_id}/assignedDS',
     response_model=TargetCreated,
     responses={
-        200: {"description": "Distribution Set assigned to Target"},
-        404: {"description": "Target / Distribution Set / related сущности not found"},
-        409: {"description": "Conflict (already assigned / incompatible / rules violation)"}
+        **OK,
+        **NOT_FOUND,
+        **CONFLICT,
+        **VALIDATION_ERROR
     }
 )
 async def assign_ds_to_target(controller_id: str,
@@ -174,8 +182,8 @@ async def assign_ds_to_target(controller_id: str,
     '/{controller_id}/assignedDS',
     response_model=DistributionSetOut,
     responses={
-        200: {"description": "Distribution set returned"},
-        404: {"description": "Target or Distribution Set not found"},
+        **OK,
+        **NOT_FOUND
     }
 )
 async def get_assigned_distribution_set(controller_id: str, db: AsyncSession = Depends(get_db)) -> DistributionSetOut:
@@ -188,8 +196,8 @@ async def get_assigned_distribution_set(controller_id: str, db: AsyncSession = D
     '/{controller_id}/assignedDS',
     status_code=status.HTTP_204_NO_CONTENT,
     responses={
-        204: {"description": "Distribution set unassigned"},
-        404: {"description": "Target or DS not found"},
+        **NO_CONTENT,
+        **NOT_FOUND
     }
 )
 async def unassign_ds_from_target(controller_id: str, db: AsyncSession = Depends(get_db)):
@@ -204,8 +212,8 @@ async def unassign_ds_from_target(controller_id: str, db: AsyncSession = Depends
     '/{controller_id}/auto_confirm',
     response_model=AutoconfirmStatus,
     responses={
-        200: {"description": "Auto-confirm status"},
-        404: {"description": "Target not found"}
+        **OK,
+        **NOT_FOUND
     }
 )
 async def get_auto_confirm(controller_id: str, db: AsyncSession = Depends(get_db)) -> AutoconfirmStatus:
@@ -218,8 +226,9 @@ async def get_auto_confirm(controller_id: str, db: AsyncSession = Depends(get_db
     '/{controller_id}/auto_confirm',
     status_code=status.HTTP_200_OK,
     responses={
-        200: {"description": "Target auto-confirm status patched"},
-        404: {"description": "Target not found"}
+        **OK,
+        **NOT_FOUND,
+        **VALIDATION_ERROR
     }
 )
 async def change_auto_confirm(controller_id: str,
@@ -237,8 +246,8 @@ async def change_auto_confirm(controller_id: str,
     '/{controller_id}/actions',
     response_model=list[ActionOut],
     responses={
-        200: {"description": "List of Actions"},
-        404: {"description": "Target not found"}
+        **OK,
+        **NOT_FOUND
     }
 )
 async def get_targets_actions(controller_id: str, db: AsyncSession = Depends(get_db)) -> list[ActionOut]:
@@ -251,8 +260,8 @@ async def get_targets_actions(controller_id: str, db: AsyncSession = Depends(get
     '/{controller_id}/actions/{action_id}/status',
     response_model=ActionStatusOut,
     responses={
-        200: {"description": "Action status"},
-        404: {"description": "Target or Action not found"}
+        **OK,
+        **NOT_FOUND
     }
 )
 async def get_targets_action_status(controller_id: str,
@@ -271,10 +280,11 @@ async def get_targets_action_status(controller_id: str,
     response_model=list[TargetMetadataOut],
     status_code=status.HTTP_201_CREATED,
     responses={
-        201: {"description": "Metadata created"},
-        400: {"description": "Duplicate keys in request"},
-        404: {"description": "Target not found"},
-        409: {"description": "Metadata keys already exist"},
+        **CREATED,
+        status.HTTP_400_BAD_REQUEST: {"description": "Duplicate keys in request"},
+        **NOT_FOUND,
+        status.HTTP_409_CONFLICT: {"description": "Metadata keys already exist"},
+        **VALIDATION_ERROR
     }
 )
 async def create_list_of_target_metadata(
@@ -291,8 +301,8 @@ async def create_list_of_target_metadata(
     '/{controller_id}/metadata',
     response_model=list[TargetMetadataOut],
     responses={
-        200: {"description": "Metadata list"},
-        404: {"description": "Target not found"},
+        **OK,
+        **NOT_FOUND
     }
 )
 async def get_targets_metadata(controller_id: str, db: AsyncSession = Depends(get_db)) -> list[TargetMetadataOut]:
@@ -305,8 +315,9 @@ async def get_targets_metadata(controller_id: str, db: AsyncSession = Depends(ge
     '/{controller_id}/metadata/{metadata_key}',
     response_model=TargetMetadataOut,
     responses={
-        200: {"description": "Metadata updated"},
-        404: {"description": "Target or Metadata not found"},
+        **OK,
+        **NOT_FOUND,
+        **VALIDATION_ERROR
     }
 )
 async def update_metadata(
@@ -324,8 +335,8 @@ async def update_metadata(
     '/{controller_id}/metadata/{metadata_key}',
     response_model=TargetMetadataOut,
     responses={
-        200: {"description": "Metadata returned"},
-        404: {"description": "Target or Metadata not found"},
+        **OK,
+        **NOT_FOUND
     }
 )
 async def get_single_metadata(controller_id: str,
@@ -341,8 +352,8 @@ async def get_single_metadata(controller_id: str,
     '/{controller_id}/metadata/{metadata_key}',
     status_code=status.HTTP_204_NO_CONTENT,
     responses={
-        204: {"description": "Metadata deleted"},
-        404: {"description": "Target or Metadata not found"},
+        **NO_CONTENT,
+        **NOT_FOUND,
     }
 )
 async def delete_targets_metadata(
