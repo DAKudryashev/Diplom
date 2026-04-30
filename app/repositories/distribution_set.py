@@ -6,7 +6,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.distribution_set import DistributionSetORM
 from app.models.distribution_metadata import DistributionSetMetadataORM
 from app.models.software_module import SoftwareModuleORM
+from app.models.distribution_type import DistributionTypeORM
 from app.models.distribution_type_software_type import distribution_type_software_type
+
 
 class DistributionSetRepository:
     """
@@ -70,6 +72,31 @@ class DistributionSetRepository:
 
         result = await self.db.execute(stmt)
         return result.scalars().all()
+
+
+    async def get_full(self, ds_id: int) -> DistributionSetORM | None:
+        """
+        DS + DS Type (со связанными Software Type) + Software Modules + Software Type.
+        Для проверки корректной комплектации DS.
+        """
+
+        stmt = (
+            select(DistributionSetORM)
+            .where(
+                DistributionSetORM.id == ds_id,
+                DistributionSetORM.deleted == False
+            )
+            .options(
+                selectinload(DistributionSetORM.software_modules)
+                .selectinload(SoftwareModuleORM.type),
+
+                selectinload(DistributionSetORM.distribution_type)
+                .selectinload(DistributionTypeORM.software_types)
+            )
+        )
+
+        result = await self.db.execute(stmt)
+        return result.scalar_one_or_none()
 
 
     async def is_exists_by_type_id(
@@ -149,6 +176,7 @@ class DistributionSetRepository:
             .where(DistributionSetORM.id == distribution_id)
             .values(updated_at=datetime.now(timezone.utc))
         )
+
 
     # --Distribution Metadata--
 

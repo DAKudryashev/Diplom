@@ -4,9 +4,10 @@ from datetime import datetime, timezone
 
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
-from sqlalchemy import select, update, exists
+from sqlalchemy import select, update, exists, and_
 
 from app.models.target_type import TargetTypeORM
+from app.models.target_type_compatible_ds import target_type_compatible_ds
 
 
 class TargetTypeRepository:
@@ -60,6 +61,27 @@ class TargetTypeRepository:
             exists(TargetTypeORM)
             .where(
                 TargetTypeORM.name == t_type_name
+            )
+        )
+
+        result = await self.db.execute(select(stmt))
+        return result.scalar()
+
+
+    async def is_compatibility_exists(
+        self,
+        t_type_id: int,
+        ds_type_id: int
+    ) -> bool:
+        """Проверка наличия связи между Distribution Type и Target Type"""
+
+        stmt = (
+            exists(target_type_compatible_ds)
+            .where(
+                and_(
+                    target_type_compatible_ds.c.target_type_id == t_type_id,
+                    target_type_compatible_ds.c.distribution_type_id == ds_type_id
+                )
             )
         )
 

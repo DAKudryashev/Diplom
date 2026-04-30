@@ -184,3 +184,28 @@ class DistributionTypeRepository:
 
         result = await self.db.execute(stmt)
         return result.rowcount > 0
+
+    async def get_rules_for_distribution_check(self, ds_type_id: int) -> dict[int, dict]:
+        """
+        Возвращает словарь:
+        {software_module_type_id: {"is_mandatory": bool, "max_assignments": int}}
+        """
+
+        stmt = (
+            select(
+                distribution_type_software_type.c.software_module_type_id,
+                distribution_type_software_type.c.is_mandatory,
+                SoftwareTypeORM.max_assignments
+            )
+            .join(SoftwareTypeORM,
+                  SoftwareTypeORM.id == distribution_type_software_type.c.software_module_type_id)
+            .where(
+                distribution_type_software_type.c.distribution_set_type_id == ds_type_id
+            )
+        )
+
+        result = await self.db.execute(stmt)
+        return {
+            row[0]: {"is_mandatory": row[1], "max_assignments": row[2]} for row in result.all()
+        }
+

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import uuid
 
-from sqlalchemy import select, exists
+from sqlalchemy import select, exists, update
 from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -38,6 +38,40 @@ class ActionRepository:
 
         result = await self.db.execute(stmt)
         return result.scalars().all()
+
+
+    async def get_all_by_target_id(self, target_id: uuid.UUID) -> list[ActionORM]:
+
+        stmt = (
+            select(ActionORM)
+            .where(
+                ActionORM.target_id == target_id
+            )
+            .order_by(
+                ActionORM.created_at.desc()
+            )
+        )
+
+        result = await self.db.execute(stmt)
+        return result.scalars().all()
+
+
+    async def get_by_id_and_target_id(
+            self,
+            action_id: int,
+            target_id: uuid.UUID
+    ) -> ActionORM | None:
+
+        stmt = (
+            select(ActionORM)
+            .where(
+                ActionORM.id == action_id,
+                ActionORM.target_id == target_id
+            )
+        )
+
+        result = await self.db.execute(stmt)
+        return result.scalar_one_or_none()
 
 
     async def get_next_for_controller(self, target_id: uuid.UUID) -> ActionORM | None:
@@ -165,23 +199,57 @@ class ActionRepository:
         return result.scalar()
 
 
-    # async def reset_waiting_confirmation(self, target_id: str) -> None:
-    #     """
-    #     Сброс WAITING_FOR_CONFIRMATION обратно в PENDING
-    #     """
-    #
-    #     await self.db.execute(
-    #         update(ActionORM)
-    #         .where(
-    #             ActionORM.target_id == target_id,
-    #             ActionORM.status == ActionStatus.WAITING_FOR_CONFIRMATION,
-    #         )
-    #         .values(
-    #             status=ActionStatus.PENDING,
-    #             confirmation_answered=False,
-    #             confirmation_result=None,
-    #         )
-    #     )
+    async def is_active_exists_by_target_id(self, target_id: uuid.UUID) -> bool:
+        """Проверка активных действий для конкретного Target"""
+
+        stmt = (
+            exists(ActionORM)
+            .where(
+                ActionORM.target_id == target_id,
+                ActionORM.status.in_(
+                    [ActionStatus.PENDING,
+                     ActionStatus.RUNNING,
+                     ActionStatus.WAITING_FOR_CONFIRMATION]
+                )
+            )
+        )
+
+        result = await self.db.execute(select(stmt))
+        return result.scalar()
+
+
+    async def cancel_all_by_target_id(self, target_id: uuid.UUID):
+        await self.db.execute(
+            update(ActionORM)
+            .where(
+                ActionORM.target_id == target_id,
+                ActionORM.status.in_(
+                    [ActionStatus.PENDING,
+                     ActionStatus.RUNNING,
+                     ActionStatus.WAITING_FOR_CONFIRMATION]
+                )
+            )
+            .values(status=ActionStatus.CANCELLED)
+        )
+
+
+    async def confirm_by_target_id(self, target_id: uuid.UUID) -> None:
+        """
+        Сброс WAITING_FOR_CONFIRMATION обратно в PENDING
+        """
+
+        await self.db.execute(
+            update(ActionORM)
+            .where(
+                ActionORM.target_id == target_id,
+                ActionORM.status == ActionStatus.WAITING_FOR_CONFIRMATION,
+            )
+            .values(
+                status=ActionStatus.PENDING,
+                confirmation_answered=False,
+                confirmation_result=None,
+            )
+        )
 
 
     # async def update_status(
@@ -206,13 +274,3 @@ class ActionRepository:
     #         .where(ActionORM.id == action_id)
     #         .values(**values)
     #     )
-
-
-    # async def get_by_id_and_target_id(self, action_id, target_id):
-    #     stmt = select(ActionORM).where(
-    #         ActionORM.id == action_id,
-    #         ActionORM.target_id == target_id
-    #     )
-    #
-    #     result = await self.db.execute(stmt)
-    #     return result.scalar_one_or_none()
