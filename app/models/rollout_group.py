@@ -20,7 +20,7 @@ class RolloutGroupORM(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     rollout_id: Mapped[int] = mapped_column(ForeignKey("rollouts.id"), nullable=False)
-    rollout: Mapped["RolloutORM"] = relationship("RolloutORM", back_populates="groups")
+
 
     name: Mapped[str] = mapped_column(String(256), nullable=False)
     group_index: Mapped[int] = mapped_column(Integer, nullable=False) # 0-based индекс для порядка
@@ -32,19 +32,26 @@ class RolloutGroupORM(Base):
     )
     total_targets: Mapped[int] = mapped_column(Integer, default=0)
 
+    # Статистика
+    success_count: Mapped[int] = mapped_column(Integer, default=0)
+    error_count: Mapped[int] = mapped_column(Integer, default=0)
+    cancelled_count: Mapped[int] = mapped_column(Integer, default=0)
+
     # Временные метки
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
-    # Связь many-to-many с Target через промежуточную таблицу
+    # Связи с другими сущностями
     targets: Mapped[list["TargetORM"]] = relationship(
         "TargetORM",
         secondary=rollout_group_targets,
         back_populates="rollout_groups"
     )
-
-    # Связь с Action (действия, созданные для этой группы)
     actions: Mapped[list["ActionORM"]] = relationship(
         "ActionORM", back_populates="rollout_group"
+    )
+    rollout: Mapped["RolloutORM"] = relationship(
+        "RolloutORM",
+        back_populates="groups"
     )

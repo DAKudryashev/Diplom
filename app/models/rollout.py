@@ -2,8 +2,7 @@ from enum import Enum
 from sqlalchemy import Enum as SQLEnum
 
 from datetime import datetime
-from typing import Optional, List
-from sqlalchemy import String, Integer, ForeignKey, Text, Boolean, DateTime, func
+from sqlalchemy import String, Integer, ForeignKey, Text, DateTime, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 
@@ -26,14 +25,13 @@ class RolloutORM(Base):
 
     # Целевой Distribution Set для установки
     distribution_set_id: Mapped[int] = mapped_column(ForeignKey("distribution_sets.id"), nullable=False)
-    distribution_set: Mapped["DistributionSetORM"] = relationship(back_populates="rollouts")
 
     # RSQL фильтр для выборки целевых устройств
     target_filter_query: Mapped[str] = mapped_column(Text, nullable=False)
 
-    # Параметры для автоматического разделения на группы
-    amount_groups: Mapped[int] = mapped_column(Integer, nullable=False)
-    group_size: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Параметры автоматической группировки
+    amount_groups: Mapped[int] = mapped_column(Integer, nullable=False) # количество групп
+    group_size: Mapped[int | None] = mapped_column(Integer, nullable=True) # размер группы (если задан, то amount_groups игнорируется)
 
     # Статус и статистика
     status: Mapped[RolloutStatus] = mapped_column(
@@ -41,21 +39,22 @@ class RolloutORM(Base):
         nullable=False,
         default=RolloutStatus.CREATING
     )
+    total_targets: Mapped[int] = mapped_column(Integer, default=0)
+    total_groups: Mapped[int] = mapped_column(Integer, default=0)
 
     # Пороги для автоматического запуска групп
-    total_targets: Mapped[int] = mapped_column(Integer, default=0) # Процент успеха для запуска следующей группы (0-100)
-    total_groups: Mapped[int] = mapped_column(Integer, default=0) # Процент ошибок, после которого Rollout будет остановлен
-
-    success_threshold: Mapped[int] = mapped_column(Integer, default=100)
-    error_threshold: Mapped[int] = mapped_column(Integer, default=0)
+    success_threshold: Mapped[int] = mapped_column(Integer, default=100) # Процент успеха для запуска следующей группы (0-100)
+    error_threshold: Mapped[int] = mapped_column(Integer, default=0) # Процент ошибок, после которого Rollout будет остановлен
 
     # Временные метки
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-    # created_by: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
-    started_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
-    finished_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     # Связи
-    groups: Mapped[List["RolloutGroupORM"]] = relationship(
+    groups: Mapped[list["RolloutGroupORM"]] = relationship(
         "RolloutGroupORM", back_populates="rollout", cascade="all, delete-orphan"
+    )
+    distribution_set: Mapped["DistributionSetORM"] = relationship(
+        back_populates="rollouts"
     )
