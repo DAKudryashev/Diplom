@@ -28,6 +28,8 @@ from app.repositories.distribution_set import DistributionSetRepository
 from app.repositories.distribution_type import DistributionTypeRepository
 from app.repositories.software_module import SoftwareRepository
 
+from app.services.deployment_service import DeploymentValidator
+
 
 class TargetService:
     """Бизнес-логика вокруг TargetORM."""
@@ -40,6 +42,7 @@ class TargetService:
         self.distribution_repo = DistributionSetRepository(db)
         self.ds_type_repo = DistributionTypeRepository(db)
         self.software_repo = SoftwareRepository(db)
+        self.deployment_validator = DeploymentValidator(db)
 
 
     # --Helpers--
@@ -62,119 +65,6 @@ class TargetService:
                 detail="Distribution set not found"
             )
         return distribution
-
-
-    @staticmethod
-    async def _check_same_distribution(target, distribution_id: int):
-        if target.assigned_distribution_set_id == distribution_id:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Distribution set already assigned to this target"
-            )
-
-
-    async def _check_target_ds_compatibility(self, target, distribution_set):
-        if target.target_type_id and distribution_set.distribution_type_id:
-            exists_flag = await self.t_type_repo.is_compatibility_exists(
-                target.target_type_id,
-                distribution_set.distribution_type_id
-            )
-            if not exists_flag:
-                raise HTTPException(
-                    status_code=status.HTTP_409_CONFLICT,
-                    detail=(
-                        f"Target type ID {target.target_type_id} not compatible "
-                        f"with DS type ID {distribution_set.distribution_type_id}"
-                    )
-                )
-
-
-    async def _validate_distribution_set_rules(self, distribution_set):
-        if not distribution_set.distribution_type_id:
-            return
-
-        ds_type = distribution_set.distribution_type
-
-        # Получаем правила из связующей таблицы
-        rules = await self.ds_type_repo.get_rules_for_distribution_check(ds_type.id)
-
-        # Подсчёт количества модулей каждого типа в DS
-        counts = {}
-        for sm in distribution_set.software_modules:
-            if sm.type_id:
-                counts[sm.type_id] = counts.get(sm.type_id, 0) + 1
-
-        # Проверка обязательных типов
-        for type_id, rule in rules.items():
-            if rule["is_mandatory"] and counts.get(type_id, 0) == 0:
-                raise HTTPException(
-                    status_code=status.HTTP_409_CONFLICT,
-                    detail=f"Missing mandatory software module type (id={type_id})"
-                )
-
-            if (
-                    rule["max_assignments"] is not None
-                    and counts.get(type_id, 0) > rule["max_assignments"]
-            ):
-                raise HTTPException(
-                    status_code=status.HTTP_409_CONFLICT,
-                    detail=(
-                        f"Too many modules of type{type_id}: "
-                        f"max {rule['max_assignments']}"
-                    )
-                )
-
-        # Проверка разрешённых типов
-        for sm in distribution_set.software_modules:
-            if sm.type_id and sm.type_id not in rules:
-                raise HTTPException(
-                    status_code=status.HTTP_409_CONFLICT,
-                    detail=(
-                        f"Software module type {sm.type_id} "
-                        f"is not allowed in this distribution set type"
-                    )
-                )
-
-
-    async def _lock_distribution_and_dependencies(self, target, distribution_set):
-        # Блокируем Distribution Set и Software Modules
-        if not distribution_set.locked:
-            distribution_set.locked = True
-            await self.distribution_repo.touch(distribution_set.id)
-
-            for sw in distribution_set.software_modules:
-                if not sw.locked:
-                    sw.locked = True
-                    await self.software_repo.touch(sw.id)
-
-        # Блокируем Target Type
-        if target.target_type_id:
-            target_type = await self.t_type_repo.get(target.target_type_id)
-            if not target_type:
-                raise HTTPException(
-                    status_code=status.HTTP_404_NOT_FOUND,
-                    detail="Target Type assigned to Target not found"
-                )
-
-            if not target_type.locked:
-                target_type.locked = True
-                await self.t_type_repo.touch(target_type.id)
-
-        # Блокируем Distribution Type
-        if distribution_set.distribution_type_id:
-            distribution_type = await self.ds_type_repo.get(
-                distribution_set.distribution_type_id
-            )
-
-            if not distribution_type:
-                raise HTTPException(
-                    status_code=status.HTTP_404_NOT_FOUND,
-                    detail="Distribution Set Type assigned to Distribution not found"
-                )
-
-            if not distribution_type.locked:
-                distribution_type.locked = True
-                await self.ds_type_repo.touch(distribution_type.id)
 
 
     async def _check_controller_duplicate(self, controller_id: str):
@@ -418,13 +308,21 @@ class TargetService:
         )
 
         # Проверка повторного назначения
-        await self._check_same_distribution(target, payload.distribution_id)
+        await self.deployment_validator.check_same_distribution(
+            target,
+            payload.distribution_id
+        )
 
         # Проверка совместимости типов
-        await self._check_target_ds_compatibility(target, distribution_set)
+        await self.deployment_validator.check_target_ds_compatibility(
+            target,
+            distribution_set
+        )
 
         # Проверка состава DS
-        await self._validate_distribution_set_rules(distribution_set)
+        await self.deployment_validator.validate_distribution_set_rules(
+            distribution_set
+        )
 
         # Отменяем все активные действия
         await self.action_repo.cancel_all_by_target_id(target.id)
@@ -446,7 +344,10 @@ class TargetService:
         self.db.add(action)
 
         # Блокировки
-        await self._lock_distribution_and_dependencies(target, distribution_set)
+        await self.deployment_validator.lock_distribution_and_dependencies(
+            target,
+            distribution_set
+        )
 
         # Обновление состояния устройства
         target.assigned_distribution_set_id = payload.distribution_id
