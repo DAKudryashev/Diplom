@@ -1,15 +1,30 @@
+from datetime import datetime, timezone
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
+from sqlalchemy.orm import selectinload
 from uuid import UUID
 import math
+from fastapi import HTTPException
 
-from app.db.session import SessionLocal
 from app.models.rollout import RolloutORM, RolloutStatus
 from app.models.rollout_group import RolloutGroupORM, RolloutGroupStatus
 from app.models.rollout_group_targets import rollout_group_targets
-from app.models.target import TargetORM
+from app.models.target import TargetORM, TargetUpdateStatus
+from app.models.action import ActionORM, ActionStatus, ActionType
+
+from app.db.session import SessionLocal
+
+from app.repositories.action import ActionRepository
+
+from app.services.deployment_service import DeploymentValidator
+
 
 async def prepare_rollout_groups(rollout_id: int):
+    """
+    Фоновая задача: создает группы устройств на основе заданных в Rollout параметров,
+    формирует список устройств на основании RSQL-фильтра,
+    добавляет связи между группами и устройствами.
+    """
     async with SessionLocal() as db:
 
         rollout = await db.get(RolloutORM, rollout_id)
@@ -84,11 +99,130 @@ async def _evaluate_filter(filter_query: str, db: AsyncSession) -> list[UUID]:
         value = query.split("==")[1]
         if value.endswith("*"):
             prefix = value[:-1]
-            stmt = select(TargetORM.id).where(TargetORM.controller_id.startswith(prefix), TargetORM.deleted == False)
+            stmt = select(TargetORM.id).where(TargetORM.controller_id.startswith(prefix),
+                                              TargetORM.deleted == False)
         else:
-            stmt = select(TargetORM.id).where(TargetORM.controller_id == value, TargetORM.deleted == False)
+            stmt = select(TargetORM.id).where(TargetORM.controller_id == value,
+                                              TargetORM.deleted == False)
     else:
         # Неподдерживаемый фильтр – возвращаем пустой список
         return []
     result = await db.execute(stmt)
     return [row[0] for row in result.all()]
+
+
+async def start_group(group_id: int) -> None:
+    """
+    Фоновая задача: обрабатывает группу устройств для Rollout.
+    Создаёт Actions для всех целевых устройств, выполняет проверки совместимости,
+    блокировки и отслеживает порог ошибок.
+    """
+    async with SessionLocal() as db:
+        # Загрузка группы со списком устройств и связанным Rollout (включая Distribution Set)
+        stmt = (
+            select(RolloutGroupORM)
+            .where(RolloutGroupORM.id == group_id)
+            .options(
+                selectinload(RolloutGroupORM.targets),
+                selectinload(RolloutGroupORM.rollout).selectinload(RolloutORM.distribution_set)
+            )
+        )
+        result = await db.execute(stmt)
+        group = result.scalar_one_or_none()
+        if not group or group.status != RolloutGroupStatus.READY:
+            # Группа не найдена или уже запущена/завершена
+            return
+
+        rollout = group.rollout
+        distribution_set = rollout.distribution_set
+        action_repo = ActionRepository(db)
+        validator = DeploymentValidator(db)
+
+        total_targets = len(group.targets)
+        success_count = 0
+        error_count = 0
+        threshold_exceeded = False   # Флаг превышения порога ошибок
+        created_actions = []
+        updated_targets = []
+
+        # Обработка каждого устройство в группе
+        for target in group.targets:
+            try:
+                # Проверка совместимости типов
+                await validator.check_target_ds_compatibility(target, distribution_set)
+
+                # Блокировка TargetType (если ещё не заблокирован)
+                await validator.lock_target_side(target)
+
+                # Отмена всех активных действий устройства (PENDING, RUNNING, WAITING_FOR_CONFIRMATION)
+                await action_repo.cancel_all_by_target_id(target.id)
+
+                # Обновление устройства: назначенный DS и статус
+                target.assigned_distribution_set_id = distribution_set.id
+                target.update_status = TargetUpdateStatus.PENDING
+                target.updated_at = datetime.now(timezone.utc)
+                updated_targets.append(target)
+
+                # Создание нового Action
+                action = ActionORM(
+                    target_id=target.id,
+                    distribution_set_id=distribution_set.id,
+                    rollout_group_id=group.id,
+                    status=ActionStatus.PENDING if target.auto_confirm else ActionStatus.WAITING_FOR_CONFIRMATION,
+                    type=ActionType.SOFT,
+                    confirmation_required=not target.auto_confirm,
+                    created_at=datetime.now(timezone.utc)
+                )
+                db.add(action)
+                created_actions.append(action)
+                success_count += 1
+
+            except HTTPException:
+                error_count += 1
+
+                # Проверка порога ошибок после каждой ошибки
+                if total_targets > 0:
+                    error_percent = (error_count / total_targets) * 100
+                    if error_percent > rollout.error_threshold:
+                        threshold_exceeded = True
+                        break
+                continue
+
+
+
+        # Сохранение накопленной статистики в группу
+        group.success_count = success_count
+        group.error_count = error_count
+
+        # Итоговое вычисление процента ошибок
+        error_percent = (error_count / total_targets) * 100 if total_targets > 0 else 0.0
+
+        # Определение исхода запуска rollout_group
+        is_error = False
+        if total_targets == 0:
+            # Пустая группа (аварийная ситуация)
+            group.status = RolloutGroupStatus.FINISHED
+            group.finished_at = datetime.now(timezone.utc)
+        elif threshold_exceeded or success_count == 0 or error_percent > rollout.error_threshold:
+            # Критическая ошибка: не создано ни одного Action, превышен порог или досрочный выход
+            is_error = True
+            group.status = RolloutGroupStatus.ERROR
+            group.finished_at = datetime.now(timezone.utc)
+            rollout.status = RolloutStatus.ERROR
+            rollout.finished_at = datetime.now(timezone.utc)
+        else:
+            # Успешный запуск группы
+            group.status = RolloutGroupStatus.RUNNING
+            group.started_at = datetime.now(timezone.utc)
+
+        # Если кампания перешла в ERROR и были созданы Actions, отменяем их
+        if is_error and created_actions:
+            for target in updated_targets:
+                target.assigned_distribution_set_id = None
+                target.update_status = TargetUpdateStatus.UNKNOWN
+                target.updated_at = datetime.now(timezone.utc)
+            for act in created_actions:
+                act.status = ActionStatus.CANCELLED
+                act.finished_at = datetime.now(timezone.utc)
+
+        await db.commit()

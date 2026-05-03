@@ -94,9 +94,8 @@ class DeploymentValidator:
                 )
 
 
-    async def lock_distribution_and_dependencies(self, target: TargetORM, distribution_set: DistributionSetORM) -> None:
-        """Блокирует Distribution Set, все его Software Modules, а также типы (если не заблокированы)."""
-        # Блокируем Distribution Set и Software Modules
+    async def lock_distribution_side(self, distribution_set: DistributionSetORM) -> None:
+        """Блокирует Distribution Set, все его Software Modules и Type"""
         if not distribution_set.locked:
             distribution_set.locked = True
             await self.distribution_repo.touch(distribution_set.id)
@@ -105,19 +104,6 @@ class DeploymentValidator:
                 if not sw.locked:
                     sw.locked = True
                     await self.software_repo.touch(sw.id)
-
-        # Блокируем Target Type
-        if target.target_type_id:
-            target_type = await self.t_type_repo.get(target.target_type_id)
-            if not target_type:
-                raise HTTPException(
-                    status_code=status.HTTP_404_NOT_FOUND,
-                    detail="Target Type assigned to Target not found"
-                )
-
-            if not target_type.locked:
-                target_type.locked = True
-                await self.t_type_repo.touch(target_type.id)
 
         # Блокируем Distribution Type
         if distribution_set.distribution_type_id:
@@ -134,3 +120,24 @@ class DeploymentValidator:
             if not distribution_type.locked:
                 distribution_type.locked = True
                 await self.ds_type_repo.touch(distribution_type.id)
+
+
+    async def lock_target_side(self, target: TargetORM) -> None:
+        """Блокирует Target Type, если он задан."""
+        # Блокируем Target Type
+        if target.target_type_id:
+            target_type = await self.t_type_repo.get(target.target_type_id)
+            if not target_type:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="Target Type assigned to Target not found"
+                )
+            if not target_type.locked:
+                target_type.locked = True
+                await self.t_type_repo.touch(target_type.id)
+
+
+    async def lock_distribution_and_dependencies(self, target: TargetORM, distribution_set: DistributionSetORM) -> None:
+        """Полная блокировка для прямого назначения DS на Target."""
+        await self.lock_distribution_side(distribution_set)
+        await self.lock_target_side(target)

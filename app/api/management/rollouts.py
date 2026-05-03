@@ -2,14 +2,20 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
-from sqlalchemy import select
+from sqlalchemy import select, exists
 
 from app.db.session import get_db
+
 from app.models.distribution_set import DistributionSetORM
 from app.models.rollout import RolloutORM, RolloutStatus
 from app.models.rollout_group import RolloutGroupORM
+
 from app.schemas.rollouts import RolloutCreate, RolloutUpdate, RolloutCreated, RolloutOut, RolloutGroupOut
-from app.tasks.rollout_tasks import prepare_rollout_groups
+
+from app.tasks.rollout_tasks import prepare_rollout_groups, start_group
+
+from app.services.deployment_service import DeploymentValidator
+
 
 router = APIRouter(prefix="/rollouts", tags=["Rollouts"])
 
@@ -20,10 +26,30 @@ async def create_rollout(
     background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db)
 ) -> RolloutCreated:
+    # Дубликаты имени Rollout
+    stmt = (
+        exists(RolloutORM)
+        .where(RolloutORM.name == payload.name)
+    )
+    res = await db.execute(select(stmt))
+    exists_flag = res.scalar()
+    if exists_flag:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Rollout name already exists"
+        )
+
     # Проверяем Distribution Set
-    stmt = select(DistributionSetORM).where(
+    stmt = (
+        select(DistributionSetORM)
+        .where(
         DistributionSetORM.id == payload.distribution_set_id,
         DistributionSetORM.deleted == False
+        )
+        .options(
+            selectinload(DistributionSetORM.software_modules),
+            selectinload(DistributionSetORM.distribution_type)
+        )
     )
     result = await db.execute(stmt)
     ds = result.scalar_one_or_none()
@@ -32,7 +58,14 @@ async def create_rollout(
     if ds.locked:
         raise HTTPException(status_code=409, detail="Distribution set is locked, cannot create rollout")
 
-    # Создаём объект Rollout (без подготовки групп)
+    # Валидация состава DS (обязательные модули, max_assignments)
+    validator = DeploymentValidator(db)
+    await validator.validate_distribution_set_rules(ds)
+
+    # Блокировка DS, его Software Modules и Distribution Type
+    await validator.lock_distribution_side(ds)
+
+    # Создание объекта Rollout (без подготовки групп)
     rollout = RolloutORM(
         name=payload.name,
         description=payload.description,
@@ -48,7 +81,7 @@ async def create_rollout(
     await db.commit()
     await db.refresh(rollout)
 
-    # Запускаем фоновую задачу
+    # Запускаем фоновую задачу на подготовку групп
     background_tasks.add_task(prepare_rollout_groups, rollout.id)
 
     return RolloutCreated.model_validate(rollout)
@@ -139,6 +172,7 @@ async def get_rollout_groups_by(
     rollout_groups = result.scalars().all()
     return [RolloutGroupOut.model_validate(rollout_group) for rollout_group in rollout_groups]
 
+
 @router.delete("/{rollout_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_rollout(
     rollout_id: int,
@@ -157,3 +191,39 @@ async def delete_rollout(
 
     await db.delete(rollout)
     await db.commit()
+
+
+@router.post("/{rollout_id}/start", response_model=RolloutOut)
+async def start_rollout(
+    rollout_id: int,
+    background_tasks: BackgroundTasks,
+    db: AsyncSession = Depends(get_db)
+) -> RolloutOut:
+    # Загружаем Rollout вместе с группами (нужна первая группа)
+    stmt = (
+        select(RolloutORM)
+        .where(RolloutORM.id == rollout_id)
+        .options(selectinload(RolloutORM.groups))
+    )
+    result = await db.execute(stmt)
+    rollout = result.scalar_one_or_none()
+    if not rollout:
+        raise HTTPException(404, "Rollout not found")
+    if rollout.status != RolloutStatus.READY:
+        raise HTTPException(409, f"Rollout is not ready (status: {rollout.status})")
+
+    # Находим первую группу (индекс 0)
+    first_group = next((g for g in rollout.groups if g.group_index == 0), None)
+    if not first_group:
+        raise HTTPException(409, "Rollout has no groups (prepare still running?)")
+
+    # Переводим кампанию в статус RUNNING
+    rollout.status = RolloutStatus.RUNNING
+    rollout.started_at = datetime.now(timezone.utc)
+    await db.commit()
+    await db.refresh(rollout)
+
+    # Запускаем первую группу (создаём Actions)
+    background_tasks.add_task(start_group, first_group.id)
+
+    return RolloutOut.model_validate(rollout)
