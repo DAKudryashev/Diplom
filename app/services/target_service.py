@@ -165,26 +165,27 @@ class TargetService:
         self,
         controller_id: str,
         soft: bool = False
-    ):
+    ) -> set[int]:
         """
         Удаляет девайс по controller_ID (soft=true - оставит запись в БД, Actions отменяются;
         soft=false|null - полностью удалит устройство со всеми связанными Actions).
         """
         target = await self._get_target_or_404(controller_id)
 
+        # Отмена активных действий + обновление статистики rollout groups (при наличии)
+        group_ids = await self.action_repo.cancel_all_by_target_id(target.id)
+
         if soft:
             # Мягкое удаление
             target.deleted = True
             target.assigned_distribution_set_id = None
             target.update_status = TargetUpdateStatus.UNKNOWN
-
-            # Отмена активных действий
-            await self.action_repo.cancel_all_by_target_id(target.id)
         else:
-            # Жёсткое удаление
             await self.db.delete(target)
 
         await self.db.commit()
+
+        return group_ids
 
 
     # --Target Type--

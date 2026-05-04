@@ -1,4 +1,4 @@
-from fastapi import APIRouter, status, Depends
+from fastapi import APIRouter, status, Depends, BackgroundTasks
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.schemas.targets import (
@@ -14,6 +14,8 @@ from app.db.session import get_db
 
 from app.services.target_service import TargetService
 from app.services.target_metadata_service import TargetMetadataService
+
+from app.tasks.rollout_tasks import enqueue_next_group_by_group_id
 
 from app.api.responses import CREATED, OK, VALIDATION_ERROR, NOT_FOUND, CONFLICT, NO_CONTENT
 
@@ -100,12 +102,20 @@ async def get_target_by_id(controller_id: str, service: TargetService = Depends(
         **NOT_FOUND
     }
 )
-async def delete_target(controller_id: str, soft: bool = False, service: TargetService = Depends(get_service)):
+async def delete_target(
+        background_tasks: BackgroundTasks,
+        controller_id: str,
+        soft: bool = False,
+        service: TargetService = Depends(get_service)
+):
     """
     Удаляет девайс по controller_ID (soft=true - оставит запись в БД, Actions отменяются;
     soft=false|null - полностью удалит устройство со всеми связанными Actions).
     """
-    await service.delete_target(controller_id, soft)
+    group_ids = await service.delete_target(controller_id, soft)
+
+    for gid in group_ids:
+        background_tasks.add_task(enqueue_next_group_by_group_id, gid)
 
 
 # --Target Types--

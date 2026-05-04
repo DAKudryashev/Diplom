@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import datetime, timezone
 
 from sqlalchemy import select, exists, update
 from sqlalchemy.orm import selectinload
@@ -218,7 +219,37 @@ class ActionRepository:
         return result.scalar()
 
 
-    async def cancel_all_by_target_id(self, target_id: uuid.UUID):
+    async def cancel_all_by_target_id(self, target_id: uuid.UUID) -> set[int]:
+        """
+        Отмена всех активных действий у Target + при необходимости обновление статистики по Rollout.
+        Возвращает set с ID затронутых rollout_groups.
+        """
+        # Получаем активные действия, привязанные к rollout группам
+        stmt = (
+            select(ActionORM)
+            .where(
+                ActionORM.target_id == target_id,
+                ActionORM.status.in_(
+                    [ActionStatus.PENDING,
+                     ActionStatus.RUNNING,
+                     ActionStatus.WAITING_FOR_CONFIRMATION]
+                ),
+                ActionORM.rollout_group_id.isnot(None)
+            )
+            .options(
+                selectinload(ActionORM.rollout_group)
+            )
+        )
+        result = await self.db.execute(stmt)
+        actions = result.scalars().all()
+        group_ids = set()
+        # Для каждого действия увеличиваем cancelled_count соответствующей группы
+        for action in actions:
+            group = action.rollout_group
+            if group:
+                group.cancelled_count += 1
+                group_ids.add(group.id)
+
         await self.db.execute(
             update(ActionORM)
             .where(
@@ -229,8 +260,13 @@ class ActionRepository:
                      ActionStatus.WAITING_FOR_CONFIRMATION]
                 )
             )
-            .values(status=ActionStatus.CANCELLED)
+            .values(
+                status=ActionStatus.CANCELLED,
+                finished_at=datetime.now(timezone.utc)
+            )
         )
+
+        return group_ids
 
 
     async def confirm_by_target_id(self, target_id: uuid.UUID) -> None:
@@ -251,26 +287,3 @@ class ActionRepository:
             )
         )
 
-
-    # async def update_status(
-    #     self,
-    #     action_id: int,
-    #     status: ActionStatus,
-    #     finished: bool = False,
-    # ) -> None:
-    #     """
-    #     Обновление статуса Action
-    #     """
-    #
-    #     values = {
-    #         "status": status,
-    #     }
-    #
-    #     if finished:
-    #         values["finished_at"] = datetime.now(timezone.utc)
-    #
-    #     await self.db.execute(
-    #         update(ActionORM)
-    #         .where(ActionORM.id == action_id)
-    #         .values(**values)
-    #     )
