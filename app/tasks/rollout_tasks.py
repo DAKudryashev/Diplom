@@ -3,7 +3,6 @@ from datetime import datetime, timezone
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
-from uuid import UUID
 import math
 from fastapi import HTTPException
 
@@ -88,7 +87,7 @@ async def prepare_rollout_groups(rollout_id: int):
         await db.commit()
 
 
-async def _evaluate_filter(filter_query: str, db: AsyncSession) -> list[UUID]:
+async def _evaluate_filter(filter_query: str, db: AsyncSession) -> list[uuid.UUID]:
     """
     Вспомогательная функция: преобразует RSQL-фильтр в список UUID target.id.
     Упрощённая версия – поддерживает только 'controller_id==*' и 'controller_id==value' / 'controller_id==value*'.
@@ -233,77 +232,6 @@ async def start_group(group_id: int) -> None:
             await enqueue_next_group_by_group_id(gid)
 
 
-# async def enqueue_next_group_if_needed(target_id: uuid.UUID) -> None:
-#     """Фоновая задача: проверяет группы, содержащие target, и при необходимости запускает следующую группу."""
-#     async with SessionLocal() as db:
-#         stmt = select(rollout_group_targets.c.rollout_group_id).where(rollout_group_targets.c.target_id == target_id)
-#         group_ids = (await db.execute(stmt)).scalars().all()
-#         if not group_ids:
-#             return
-#
-#         stmt = (
-#             select(RolloutGroupORM)
-#             .where(RolloutGroupORM.id.in_(group_ids))
-#             .options(selectinload(RolloutGroupORM.rollout).selectinload(RolloutORM.groups))
-#         )
-#         groups = (await db.execute(stmt)).scalars().all()
-#
-#         for group in groups:
-#             rollout = group.rollout
-#             # Если кампания уже завершена или в ошибке, дальше не обрабатываем
-#             if rollout.status in (RolloutStatus.ERROR, RolloutStatus.FINISHED):
-#                 break
-#
-#             # Обрабатываем только запущенные rollout groups
-#             if group.status not in (RolloutGroupStatus.RUNNING, RolloutGroupStatus.READY):
-#                 continue
-#
-#             total = group.total_targets
-#             if total == 0:
-#                 group.status = RolloutGroupStatus.FINISHED
-#                 group.finished_at = datetime.now(timezone.utc)
-#                 await db.commit()
-#                 # Запуск следующей группы, только если кампания не в ошибке
-#                 next_group = next((g for g in rollout.groups if g.group_index == group.group_index + 1), None)
-#                 if next_group and next_group.status == RolloutGroupStatus.READY and rollout.status != RolloutStatus.ERROR:
-#                     await start_group(next_group.id)
-#                 continue
-#
-#             success_rate = (group.success_count / total) * 100
-#             error_rate = (group.error_count / total) * 100
-#             # cancelled_rate = (group.cancelled_count / total) * 100
-#
-#             # Если все устройства завершены
-#             if group.success_count + group.error_count + group.cancelled_count == total:
-#                 if error_rate > rollout.error_threshold:
-#                     group.status = RolloutGroupStatus.ERROR
-#                     group.finished_at = datetime.now(timezone.utc)
-#                     rollout.status = RolloutStatus.ERROR
-#                     rollout.finished_at = datetime.now(timezone.utc)
-#                     await db.commit()
-#                 elif success_rate >= rollout.success_threshold:
-#                     group.status = RolloutGroupStatus.FINISHED
-#                     group.finished_at = datetime.now(timezone.utc)
-#                     await db.commit()
-#                     next_group = next((g for g in rollout.groups if g.group_index == group.group_index + 1), None)
-#                     if next_group and next_group.status == RolloutGroupStatus.READY and rollout.status != RolloutStatus.ERROR:
-#                         await start_group(next_group.id)
-#                 else:
-#                     group.status = RolloutGroupStatus.ERROR
-#                     group.finished_at = datetime.now(timezone.utc)
-#                     rollout.status = RolloutStatus.ERROR
-#                     rollout.finished_at = datetime.now(timezone.utc)
-#                     await db.commit()
-#             else:
-#                 # Проверка порога ошибок даже до завершения группы
-#                 if error_rate > rollout.error_threshold:
-#                     group.status = RolloutGroupStatus.ERROR
-#                     group.finished_at = datetime.now(timezone.utc)
-#                     rollout.status = RolloutStatus.ERROR
-#                     rollout.finished_at = datetime.now(timezone.utc)
-#                     await db.commit()
-
-
 async def enqueue_next_group_by_group_id(group_id: int) -> None:
     """
     Фоновая задача: проверяет группу по ID и при необходимости запускает следующую.
@@ -337,6 +265,11 @@ async def enqueue_next_group_by_group_id(group_id: int) -> None:
             next_group = next((g for g in rollout.groups if g.group_index == group.group_index + 1), None)
             if next_group and next_group.status == RolloutGroupStatus.READY and rollout.status != RolloutStatus.ERROR:
                 await start_group(next_group.id)
+            else:
+                # Либо это последняя группа, либо следующая не готова – завершаем кампанию
+                rollout.status = RolloutStatus.FINISHED
+                rollout.finished_at = datetime.now(timezone.utc)
+                await db.commit()
             return
 
         success_rate = (group.success_count / total) * 100
@@ -358,6 +291,11 @@ async def enqueue_next_group_by_group_id(group_id: int) -> None:
                 next_group = next((g for g in rollout.groups if g.group_index == group.group_index + 1), None)
                 if next_group and next_group.status == RolloutGroupStatus.READY:
                     await start_group(next_group.id)
+                else:
+                    # Либо это последняя группа, либо следующая не готова – завершаем кампанию
+                    rollout.status = RolloutStatus.FINISHED
+                    rollout.finished_at = datetime.now(timezone.utc)
+                    await db.commit()
             else:
                 group.status = RolloutGroupStatus.ERROR
                 group.finished_at = datetime.now(timezone.utc)

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, Response, status, BackgroundTasks
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
@@ -15,6 +15,8 @@ from app.schemas.ddi import (
 
 from app.services.action_service import ActionService
 from app.services.artifact_service import ArtifactService
+
+from app.tasks.rollout_tasks import enqueue_next_group_by_group_id
 
 from app.api.responses import FORBIDDEN, UNAUTHORIZED, NOT_FOUND, INTERNAL_ERROR
 
@@ -139,6 +141,7 @@ async def post_feedback(
     controller_id: str,
     action_id: int,
     payload: FeedbackRequest,
+    background_tasks: BackgroundTasks,
     target: TargetORM = Depends(authenticate_device),
     service: ActionService = Depends(get_service)
 ):
@@ -147,12 +150,15 @@ async def post_feedback(
     finished, error.
     """
 
-    await service.process_feedback(
+    group_id = await service.process_feedback(
         target=target,
         controller_id=controller_id,
         action_id=action_id,
         payload=payload,
     )
+
+    if group_id is not None:
+        background_tasks.add_task(enqueue_next_group_by_group_id, group_id)
 
     return {"status": "ok"}
 
@@ -197,6 +203,7 @@ async def post_confirmation_feedback(
     controller_id: str,
     action_id: int,
     payload: ConfirmationRequest,
+    background_tasks: BackgroundTasks,
     target: TargetORM = Depends(authenticate_device),
     service: ActionService = Depends(get_service)
 ):
@@ -204,12 +211,15 @@ async def post_confirmation_feedback(
     Подтверждение (confirmed) или отклонение (denied) действия устройством.
     """
 
-    await service.process_confirmation_feedback(
+    group_id = await service.process_confirmation_feedback(
         target=target,
         controller_id=controller_id,
         action_id=action_id,
         payload=payload,
     )
+
+    if group_id is not None:
+        background_tasks.add_task(enqueue_next_group_by_group_id, group_id)
 
     return {"status": "ok"}
 
@@ -227,6 +237,7 @@ async def post_confirmation_feedback(
 async def cancel_action_feedback(
     controller_id: str,
     action_id: int,
+    background_tasks: BackgroundTasks,
     target: TargetORM = Depends(authenticate_device),
     service: ActionService = Depends(get_service)
 ):
@@ -234,10 +245,13 @@ async def cancel_action_feedback(
     Устройство запрашивает отмену действия.
     """
 
-    await service.cancel_action(
+    group_id = await service.cancel_action(
         target=target,
         controller_id=controller_id,
         action_id=action_id,
     )
+
+    if group_id is not None:
+        background_tasks.add_task(enqueue_next_group_by_group_id, group_id)
 
     return {"status": "ok"}

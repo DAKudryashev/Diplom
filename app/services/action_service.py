@@ -12,7 +12,7 @@ from app.repositories.target import TargetRepository
 
 from app.models.target import TargetORM, TargetUpdateStatus
 from app.models.action import ActionORM, ActionStatus
-from app.models.artifact import ArtifactORM
+from app.models.rollout_group import RolloutGroupORM
 
 from app.schemas.ddi import (
     ActionResponse,
@@ -140,6 +140,33 @@ class ActionService:
         )
 
 
+    async def _update_rollout_group_statistics(
+        self,
+        action: ActionORM,
+            increment_type: str
+    ) -> int | None:
+        """
+        increment_type: 'success', 'error', 'cancelled'
+        """
+        if not action.rollout_group_id:
+            return None
+
+        group = await self.db.get(RolloutGroupORM, action.rollout_group_id)
+        if group:
+            if increment_type == 'success':
+                group.success_count += 1
+            elif increment_type == 'error':
+                group.error_count += 1
+            elif increment_type == 'cancelled':
+                group.cancelled_count += 1
+            else:
+                raise HTTPException(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    detail=f"Unexpected increment_type: {increment_type}"
+                )
+        return group.id
+
+
     # --Management--
 
     async def get_all(self) -> list[ActionOut]:
@@ -217,7 +244,7 @@ class ActionService:
         controller_id: str,
         action_id: int,
         payload: FeedbackRequest,
-    ) -> None:
+    ) -> int | None:
         """
         running / finished / error
         """
@@ -230,6 +257,7 @@ class ActionService:
         )
 
         now = datetime.now(timezone.utc)
+        group_id = None
 
         if payload.status == "running":
             action.status = ActionStatus.RUNNING
@@ -244,13 +272,13 @@ class ActionService:
             )
             target.update_status = TargetUpdateStatus.IN_SYNC
             target.installation_date = now
-
+            group_id = await self._update_rollout_group_statistics(action, 'success')
         elif payload.status == "error":
             action.status = ActionStatus.ERROR
             action.finished_at = now
 
             target.update_status = TargetUpdateStatus.ERROR
-
+            group_id = await self._update_rollout_group_statistics(action, 'error')
         else:
             raise HTTPException(
                 400,
@@ -258,6 +286,7 @@ class ActionService:
             )
 
         await self.db.commit()
+        return group_id
 
 
     async def get_confirmation_status(
@@ -292,7 +321,7 @@ class ActionService:
         controller_id: str,
         action_id: int,
         payload: ConfirmationRequest,
-    ) -> None:
+    ) -> int | None:
         """
         confirmed / denied
         """
@@ -310,6 +339,7 @@ class ActionService:
                 "Action is not waiting for confirmation",
             )
 
+        group_id = None
         if payload.confirmation == "confirmed":
             action.status = ActionStatus.PENDING
             action.confirmation_answered = True
@@ -320,6 +350,7 @@ class ActionService:
             action.confirmation_answered = True
             action.confirmation_result = False
             action.finished_at = datetime.now(timezone.utc)
+            group_id = await self._update_rollout_group_statistics(action, 'cancelled')
 
         else:
             raise HTTPException(
@@ -328,6 +359,7 @@ class ActionService:
             )
 
         await self.db.commit()
+        return group_id
 
 
     async def cancel_action(
@@ -335,7 +367,7 @@ class ActionService:
         target: TargetORM,
         controller_id: str,
         action_id: int,
-    ) -> None:
+    ) -> int | None:
         """
         Отмена Action устройством.
         """
@@ -359,5 +391,7 @@ class ActionService:
 
         action.status = ActionStatus.CANCELLED
         action.finished_at = datetime.now(timezone.utc)
+        group_id = await self._update_rollout_group_statistics(action, 'cancelled')
 
         await self.db.commit()
+        return group_id

@@ -21,6 +21,8 @@ class ActionOut(BaseModel):
     id: int
     target_id: uuid.UUID
     distribution_set_id: int
+    rollout_group_id: int | None = None
+
     status: ActionStatus
     type: ActionType
 
