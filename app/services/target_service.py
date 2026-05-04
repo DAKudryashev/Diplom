@@ -297,7 +297,7 @@ class TargetService:
         self,
         controller_id: str,
         payload: AssignedDSPut
-    ) -> TargetCreated:
+    ) -> tuple[TargetCreated, set[int]]:
         """
         Назначает Distribution Set на целевое устройство (Target).
         Distribution Set и все назначенные на него Software Modules блокируются.
@@ -326,7 +326,7 @@ class TargetService:
         )
 
         # Отменяем все активные действия
-        await self.action_repo.cancel_all_by_target_id(target.id)
+        group_ids = await self.action_repo.cancel_all_by_target_id(target.id)
 
         # Action для установки DS
         action = ActionORM(
@@ -359,7 +359,7 @@ class TargetService:
         await self.db.commit()
         await self.db.refresh(target)
 
-        return TargetCreated.model_validate(target)
+        return TargetCreated.model_validate(target), group_ids
 
 
     async def get_assigned_distribution_set(
@@ -393,7 +393,7 @@ class TargetService:
     async def unassign_ds_from_target(
         self,
         controller_id: str
-    ):
+    ) -> set[int]:
         """
         Удаляет назначение Distribution Set на устройство.
         """
@@ -405,7 +405,7 @@ class TargetService:
                 detail="There is no Distribution Set assigned to this Target"
             )
 
-        await self.action_repo.cancel_all_by_target_id(target.id)
+        group_ids = await self.action_repo.cancel_all_by_target_id(target.id)
 
         target.assigned_distribution_set_id = None
         target.update_status = TargetUpdateStatus.UNKNOWN
@@ -413,6 +413,8 @@ class TargetService:
         await self.target_repo.touch(controller_id)
 
         await self.db.commit()
+
+        return group_ids
 
 
     # --Auto Confirm--

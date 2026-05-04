@@ -178,13 +178,18 @@ async def unassign_target_type(controller_id: str, service: TargetService = Depe
         **VALIDATION_ERROR
     }
 )
-async def assign_ds_to_target(controller_id: str,
-                              payload: AssignedDSPut,
-                              service: TargetService = Depends(get_service)
-                              ) -> TargetCreated:
+async def assign_ds_to_target(
+        controller_id: str,
+        payload: AssignedDSPut,
+        background_tasks: BackgroundTasks,
+        service: TargetService = Depends(get_service)
+) -> TargetCreated:
     """Назначает Distribution Set на целевое устройство (Target).
     Distribution Set и все назначенные на него Software Modules блокируются."""
-    return await service.assign_ds_to_target(controller_id, payload)
+    target_out, group_ids = await service.assign_ds_to_target(controller_id, payload)
+    for gid in group_ids:
+        background_tasks.add_task(enqueue_next_group_by_group_id, gid)
+    return target_out
 
 
 @router.get(
@@ -210,9 +215,15 @@ async def get_assigned_distribution_set(controller_id: str,
         **NOT_FOUND
     }
 )
-async def unassign_ds_from_target(controller_id: str, service: TargetService = Depends(get_service)):
+async def unassign_ds_from_target(
+    controller_id: str,
+    background_tasks: BackgroundTasks,
+    service: TargetService = Depends(get_service)
+):
     """Удаляет назначение Distribution Set на устройство."""
-    await service.unassign_ds_from_target(controller_id)
+    group_ids = await service.unassign_ds_from_target(controller_id)
+    for gid in group_ids:
+        background_tasks.add_task(enqueue_next_group_by_group_id, gid)
 
 
 # --Auto Confirm--

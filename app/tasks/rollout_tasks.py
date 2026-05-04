@@ -145,6 +145,7 @@ async def start_group(group_id: int) -> None:
         threshold_exceeded = False   # Флаг превышения порога ошибок
         created_actions = []
         updated_targets = []
+        all_affected_groups = set()
 
         # Обработка каждого устройство в группе
         for target in group.targets:
@@ -156,7 +157,8 @@ async def start_group(group_id: int) -> None:
                 await validator.lock_target_side(target)
 
                 # Отмена всех активных действий устройства (PENDING, RUNNING, WAITING_FOR_CONFIRMATION)
-                await action_repo.cancel_all_by_target_id(target.id)
+                affected = await action_repo.cancel_all_by_target_id(target.id)
+                all_affected_groups.update(affected)
 
                 # Обновление устройства: назначенный DS и статус
                 target.assigned_distribution_set_id = distribution_set.id
@@ -192,7 +194,6 @@ async def start_group(group_id: int) -> None:
 
 
         # Сохранение накопленной статистики в группу
-        group.success_count = success_count
         group.error_count = error_count
 
         # Итоговое вычисление процента ошибок
@@ -227,6 +228,9 @@ async def start_group(group_id: int) -> None:
                 act.finished_at = datetime.now(timezone.utc)
 
         await db.commit()
+
+        for gid in all_affected_groups:
+            await enqueue_next_group_by_group_id(gid)
 
 
 # async def enqueue_next_group_if_needed(target_id: uuid.UUID) -> None:

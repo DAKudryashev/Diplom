@@ -154,7 +154,7 @@ async def get_rollout(
 
 
 @router.get("/{rollout_id}/rollout_groups", response_model=list[RolloutGroupOut])
-async def get_rollout_groups_by(
+async def get_rollout_groups_by_rollout_id(
     rollout_id: int,
     db: AsyncSession = Depends(get_db)
 ) -> list[RolloutGroupOut]:
