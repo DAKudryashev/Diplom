@@ -377,3 +377,21 @@ async def delete_targets_metadata(
 ):
     """Удаляет metadata с конкретного Target по key."""
     await service.delete_targets_metadata(controller_id, metadata_key)
+
+
+@router.post(
+    "/{controller_id}/regenerate_token",
+    response_model=TargetCreated,
+    responses={
+        **OK,
+        **NOT_FOUND
+    }
+)
+async def regenerate_target_token(
+    controller_id: str,
+    service: TargetService = Depends(get_service)
+) -> TargetCreated:
+    """
+    Генерирует новый токен для устройства. Старый токен перестаёт действовать.
+    """
+    return await service.regenerate_token(controller_id)

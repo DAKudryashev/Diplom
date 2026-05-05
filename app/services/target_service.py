@@ -486,3 +486,18 @@ class TargetService:
         return ActionStatusOut.model_validate(
             {"action_status": action.status}
         )
+
+
+    async def regenerate_token(self, controller_id: str) -> TargetCreated:
+        """Обновляет токен аутентификации устройства, если тот был утерян."""
+
+        target = await self._get_target_or_404(controller_id)
+        new_token = generate_device_token()
+        # Пока так
+        target.security_token_hash = new_token
+        target.updated_at = datetime.now(timezone.utc)
+
+        await self.db.commit()
+        await self.db.refresh(target)
+
+        return TargetCreated.model_validate(target)
