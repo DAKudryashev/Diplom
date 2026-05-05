@@ -264,6 +264,37 @@ async def resume_rollout(
     return rollout
 
 
+@router.post("/{rollout_id}/trigger_next_group", response_model=RolloutOut)
+async def trigger_next_group(
+    rollout_id: int,
+    background_tasks: BackgroundTasks,
+    db: AsyncSession = Depends(get_db)
+):
+    # Загружаем rollout с группами
+    stmt = (
+        select(RolloutORM)
+        .where(RolloutORM.id == rollout_id)
+        .options(selectinload(RolloutORM.groups))
+    )
+    result = await db.execute(stmt)
+    rollout = result.scalar_one_or_none()
+    if not rollout:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Rollout not found")
+    if rollout.status != RolloutStatus.RUNNING:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Rollout is not RUNNING")
+
+    # Найти READY группу с минимальным индексом
+    ready_groups = [g for g in rollout.groups if g.status == RolloutGroupStatus.READY]
+    if not ready_groups:
+        raise HTTPException(status.HTTP_409_CONFLICT,
+                            "No ready group found (maybe all groups are already finished or running)")
+    next_group = min(ready_groups, key=lambda g: g.group_index)
+
+    # Запускаем эту группу в фоне
+    background_tasks.add_task(start_group, next_group.id)
+    return rollout
+
+
 @router.get("/{rollout_id}/rollout_groups", response_model=list[RolloutGroupOut])
 async def get_rollout_groups_by_rollout_id(
     rollout_id: int,
