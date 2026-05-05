@@ -18,6 +18,7 @@ from app.services.distribution_set_service import DistributionSetService
 from app.services.distribution_metadata_service import DistributionMetadataService
 
 from app.schemas.distribution_types import DistributionTypeOut
+from app.schemas.software_modules import SoftwareModuleCreated
 
 from app.api.responses import CREATED, OK, VALIDATION_ERROR, NOT_FOUND, CONFLICT, NO_CONTENT
 
@@ -206,6 +207,22 @@ async def assign_software_to_distribution_set(
 ) -> DistributionSetOut:
     """Назначает Software Module на Distribution Set."""
     return await service.assign_software(distribution_id, payload)
+
+
+@router.get(
+    "/{distribution_id}/assigned_software_modules",
+    response_model=list[SoftwareModuleCreated],
+    responses={
+        **OK,
+        **NOT_FOUND
+    }
+)
+async def get_assigned_software_modules(
+    distribution_id: int,
+    service: DistributionSetService = Depends(get_service)
+) -> list[SoftwareModuleCreated]:
+    """Возвращает список Software Modules, назначенных на конкретный Distribution Set."""
+    return await service.get_assigned_software_modules(distribution_id)
 
 
 @router.delete(

@@ -1,4 +1,4 @@
-from fastapi import HTTPException
+from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.repositories.distribution_set import DistributionSetRepository
@@ -15,8 +15,9 @@ from app.schemas.distribution_sets import (
     AssignedSMPut,
     AssignedDSType,
 )
-
 from app.schemas.distribution_types import DistributionTypeOut
+from app.schemas.software_modules import SoftwareModuleCreated
+
 from app.models.distribution_set import DistributionSetORM
 
 
@@ -62,7 +63,7 @@ class DistributionSetService:
 
         distribution = await self.repo.get_with_software_modules(distribution_id)
         if not distribution:
-            raise HTTPException(404, "Distribution not found")
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Distribution not found")
 
         update_data = payload.model_dump(exclude_unset=True)
         for key, value in update_data.items():
@@ -88,7 +89,7 @@ class DistributionSetService:
 
         distribution = await self.repo.get_with_software_modules(distribution_id)
         if not distribution:
-            raise HTTPException(404, "Distribution not found")
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Distribution not found")
 
         return DistributionSetOut.model_validate(distribution)
 
@@ -98,10 +99,10 @@ class DistributionSetService:
 
         distribution = await self.repo.get(distribution_id)
         if not distribution:
-            raise HTTPException(404, "Distribution not found")
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Distribution not found")
         if distribution.locked:
             raise HTTPException(
-                409,
+                status.HTTP_409_CONFLICT,
                 "Cannot delete locked Distribution Set. It may have Actions uncompleted",
             )
 
@@ -116,14 +117,14 @@ class DistributionSetService:
 
         distribution = await self.repo.get(distribution_id)
         if not distribution:
-            raise HTTPException(404, "Distribution set not found")
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Distribution set not found")
         if not distribution.locked:
-            raise HTTPException(409, "Distribution set is not locked")
+            raise HTTPException(status.HTTP_409_CONFLICT, "Distribution set is not locked")
 
         target = await self.target_repo.get_first_by_assigned_ds(distribution_id)
         if target:
             raise HTTPException(
-                409,
+                status.HTTP_409_CONFLICT,
                 "Cannot unlock: Distribution Set is still assigned to some Targets",
             )
 
@@ -144,10 +145,10 @@ class DistributionSetService:
 
         distribution = await self.repo.get_with_software_modules(distribution_id)
         if not distribution:
-            raise HTTPException(404, "Distribution set not found")
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Distribution set not found")
         if distribution.distribution_type_id:
             raise HTTPException(
-                409,
+                status.HTTP_409_CONFLICT,
                 "Distribution Set already has assigned type",
             )
 
@@ -156,7 +157,7 @@ class DistributionSetService:
         )
         if active_action:
             raise HTTPException(
-                409,
+                status.HTTP_409_CONFLICT,
                 "Cannot change Distribution Type while active Actions exist",
             )
 
@@ -164,7 +165,7 @@ class DistributionSetService:
             payload.distribution_type_id
         )
         if not distribution_type:
-            raise HTTPException(404, "Distribution Type not found")
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Distribution Type not found")
 
         distribution.distribution_type_id = distribution_type.id
         await self.repo.touch(distribution_id)
@@ -184,18 +185,18 @@ class DistributionSetService:
         distribution = await self.repo.get(distribution_id)
 
         if not distribution:
-            raise HTTPException(404, "Distribution set not found")
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Distribution set not found")
 
         if not distribution.distribution_type_id:
             raise HTTPException(
-                409,
+                status.HTTP_409_CONFLICT,
                 "Distribution Set does not have assigned Distribution Type",
             )
 
         item = await self.type_repo.get(distribution.distribution_type_id)
 
         if not item:
-            raise HTTPException(404, "Distribution Type not found")
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Distribution Type not found")
 
         return DistributionTypeOut.model_validate(item)
 
@@ -206,11 +207,11 @@ class DistributionSetService:
         distribution = await self.repo.get(distribution_id)
 
         if not distribution:
-            raise HTTPException(404, "Distribution set not found")
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Distribution set not found")
 
         if not distribution.distribution_type_id:
             raise HTTPException(
-                409,
+                status.HTTP_409_CONFLICT,
                 "Distribution Set does not have assigned Distribution Type",
             )
 
@@ -219,11 +220,11 @@ class DistributionSetService:
         )
 
         if not distribution_type:
-            raise HTTPException(404, "Distribution Type not found")
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Distribution Type not found")
 
         if distribution_type.locked:
             raise HTTPException(
-                409,
+                status.HTTP_409_CONFLICT,
                 "Cannot unassign locked Distribution Type",
             )
 
@@ -245,22 +246,25 @@ class DistributionSetService:
         distribution = await self.repo.get_with_software_modules(distribution_id)
 
         if not distribution:
-            raise HTTPException(404, "Distribution set not found")
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Distribution Set not found"
+            )
 
         if distribution.locked:
             raise HTTPException(
-                409,
+                status.HTTP_409_CONFLICT,
                 "Cannot modify locked Distribution Set",
             )
 
         software = await self.software_repo.get(payload.software_module_id)
 
         if not software:
-            raise HTTPException(404, "Software module not found")
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Software module not found")
 
         if software in distribution.software_modules:
             raise HTTPException(
-                409,
+                status.HTTP_409_CONFLICT,
                 "Software module already assigned",
             )
 
@@ -271,7 +275,7 @@ class DistributionSetService:
 
         if not is_valid:
             raise HTTPException(
-                409,
+                status.HTTP_409_CONFLICT,
                 "Software module type is not compatible",
             )
 
@@ -287,6 +291,22 @@ class DistributionSetService:
         return DistributionSetOut.model_validate(distribution)
 
 
+    async def get_assigned_software_modules(
+        self,
+        distribution_id: int
+    ) -> list[SoftwareModuleCreated]:
+        """Возвращает список назначенных Software Modules"""
+
+        distribution = await self.repo.get_with_software_modules(distribution_id)
+        if not distribution:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Distribution Set not found"
+            )
+
+        return [SoftwareModuleCreated.model_validate(software) for software in distribution.software_modules]
+
+
     async def unassign_software(
         self,
         distribution_id: int,
@@ -297,22 +317,28 @@ class DistributionSetService:
         distribution = await self.repo.get_with_software_modules(distribution_id)
 
         if not distribution:
-            raise HTTPException(404, "Distribution set not found")
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Distribution Set not found"
+            )
 
         if distribution.locked:
             raise HTTPException(
-                409,
+                status.HTTP_409_CONFLICT,
                 "Cannot modify locked Distribution Set",
             )
 
         software = await self.software_repo.get(software_id)
 
         if not software:
-            raise HTTPException(404, "Software module not found")
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Software Module not found"
+            )
 
         if software not in distribution.software_modules:
             raise HTTPException(
-                404,
+                status.HTTP_404_NOT_FOUND,
                 "Software module is not assigned",
             )
 
