@@ -8,11 +8,11 @@ from app.db.session import get_db
 
 from app.models.distribution_set import DistributionSetORM
 from app.models.rollout import RolloutORM, RolloutStatus
-from app.models.rollout_group import RolloutGroupORM
+from app.models.rollout_group import RolloutGroupORM, RolloutGroupStatus
 
 from app.schemas.rollouts import RolloutCreate, RolloutUpdate, RolloutCreated, RolloutOut, RolloutGroupOut
 
-from app.tasks.rollout_tasks import prepare_rollout_groups, start_group
+from app.tasks.rollout_tasks import prepare_rollout_groups, start_group, enqueue_next_group_by_group_id
 
 from app.services.deployment_service import DeploymentValidator
 
@@ -227,3 +227,57 @@ async def start_rollout(
     background_tasks.add_task(start_group, first_group.id)
 
     return RolloutOut.model_validate(rollout)
+
+
+@router.post("/{rollout_id}/pause", response_model=RolloutOut)
+async def pause_rollout(rollout_id: int, db: AsyncSession = Depends(get_db)):
+    stmt = (
+        select(RolloutORM)
+        .where(RolloutORM.id == rollout_id)
+        .options(selectinload(RolloutORM.groups))
+    )
+    result = await db.execute(stmt)
+    rollout = result.scalar_one_or_none()
+    if not rollout:
+        raise HTTPException(status_code=404, detail="Rollout not found")
+    if rollout.status != RolloutStatus.RUNNING:
+        raise HTTPException(status_code=409, detail="Rollout can be paused only when it's RUNNING")
+    rollout.status = RolloutStatus.PAUSED
+    await db.commit()
+    await db.refresh(rollout)
+    return rollout
+
+
+@router.post("/{rollout_id}/resume", response_model=RolloutOut)
+async def resume_rollout(
+        rollout_id: int,
+        background_tasks: BackgroundTasks,
+        db: AsyncSession = Depends(get_db)
+):
+    stmt = (
+        select(RolloutORM)
+        .where(RolloutORM.id == rollout_id)
+        .options(selectinload(RolloutORM.groups))
+    )
+    result = await db.execute(stmt)
+    rollout = result.scalar_one_or_none()
+    if not rollout:
+        raise HTTPException(status_code=404, detail="Rollout not found")
+    if rollout.status != RolloutStatus.PAUSED:
+        raise HTTPException(status_code=409, detail="Rollout can be resumed only when it's PAUSED")
+
+    rollout.status = RolloutStatus.RUNNING
+    await db.commit()
+    await db.refresh(rollout)
+
+    # После возобновления проверяем все незавершённые группы, чтобы при необходимости запустить следующую
+    stmt = select(RolloutGroupORM).where(
+        RolloutGroupORM.rollout_id == rollout_id,
+        RolloutGroupORM.status.in_([RolloutGroupStatus.READY, RolloutGroupStatus.RUNNING])
+    )
+    result = await db.execute(stmt)
+    groups = result.scalars().all()
+    for group in groups:
+        background_tasks.add_task(enqueue_next_group_by_group_id, group.id)
+
+    return rollout

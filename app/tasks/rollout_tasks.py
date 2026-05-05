@@ -247,8 +247,8 @@ async def enqueue_next_group_by_group_id(group_id: int) -> None:
         if not group:
             return
 
-        # Если кампания уже завершена или в ошибке, дальше не обрабатываем
-        if group.rollout.status in (RolloutStatus.ERROR, RolloutStatus.FINISHED):
+        # Если кампания уже завершена, в ошибке, на паузе дальше не обрабатываем
+        if group.rollout.status in (RolloutStatus.PAUSED, RolloutStatus.ERROR, RolloutStatus.FINISHED):
             return
 
         # Обрабатываем только запущенные rollout groups
