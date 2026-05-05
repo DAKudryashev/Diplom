@@ -16,10 +16,11 @@ management_app = FastAPI(
 
 management_app.include_router(targets.router)
 management_app.include_router(target_types.router)
+management_app.include_router(rollouts.router)
 management_app.include_router(actions.router)
 management_app.include_router(distribution_sets.router)
 management_app.include_router(distribution_types.router)
 management_app.include_router(software_modules.router)
 management_app.include_router(software_types.router)
 management_app.include_router(artifacts.router)
-management_app.include_router(rollouts.router)
+

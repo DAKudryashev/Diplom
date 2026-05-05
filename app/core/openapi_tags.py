@@ -8,6 +8,10 @@ management_tags = [
         "description": "REST API for Target Type CRUD operations."
     },
     {
+        "name": "Rollouts",
+        "description": "REST API for Rollout CRUD operations."
+    },
+    {
         "name": "Actions",
         "description": "REST API providing (read-only) access to actions."
     },

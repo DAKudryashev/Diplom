@@ -11,6 +11,7 @@ from app.models.rollout import RolloutORM, RolloutStatus
 from app.models.rollout_group import RolloutGroupORM, RolloutGroupStatus
 
 from app.schemas.rollouts import RolloutCreate, RolloutUpdate, RolloutCreated, RolloutOut, RolloutGroupOut
+from app.schemas.targets import TargetCreated
 
 from app.tasks.rollout_tasks import prepare_rollout_groups, start_group, enqueue_next_group_by_group_id
 
@@ -153,26 +154,6 @@ async def get_rollout(
     return RolloutOut.model_validate(rollout)
 
 
-@router.get("/{rollout_id}/rollout_groups", response_model=list[RolloutGroupOut])
-async def get_rollout_groups_by_rollout_id(
-    rollout_id: int,
-    db: AsyncSession = Depends(get_db)
-) -> list[RolloutGroupOut]:
-    stmt = (
-        select(RolloutGroupORM)
-        .where(
-            RolloutGroupORM.rollout_id == rollout_id
-        )
-        .order_by(
-            RolloutGroupORM.name
-        )
-    )
-
-    result = await db.execute(stmt)
-    rollout_groups = result.scalars().all()
-    return [RolloutGroupOut.model_validate(rollout_group) for rollout_group in rollout_groups]
-
-
 @router.delete("/{rollout_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_rollout(
     rollout_id: int,
@@ -281,3 +262,59 @@ async def resume_rollout(
         background_tasks.add_task(enqueue_next_group_by_group_id, group.id)
 
     return rollout
+
+
+@router.get("/{rollout_id}/rollout_groups", response_model=list[RolloutGroupOut])
+async def get_rollout_groups_by_rollout_id(
+    rollout_id: int,
+    db: AsyncSession = Depends(get_db)
+) -> list[RolloutGroupOut]:
+    stmt = (
+        select(RolloutGroupORM)
+        .where(
+            RolloutGroupORM.rollout_id == rollout_id
+        )
+        .order_by(
+            RolloutGroupORM.name
+        )
+    )
+
+    result = await db.execute(stmt)
+    rollout_groups = result.scalars().all()
+    return [RolloutGroupOut.model_validate(rollout_group) for rollout_group in rollout_groups]
+
+
+@router.get("/{rollout_id}/rollout_groups/{group_id}/targets", response_model=list[TargetCreated])
+async def get_targets_form_rollout_group(
+    rollout_id: int,
+    group_id: int,
+    db: AsyncSession = Depends(get_db)
+) -> list[TargetCreated]:
+    """Возвращает список устройств, назначенных в конкретную группу."""
+    rollout = await db.get(RolloutORM, rollout_id)
+    if not rollout:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Rollout not found"
+        )
+
+    stmt = (
+        select(RolloutGroupORM)
+        .where(
+            RolloutGroupORM.rollout_id == rollout_id,
+            RolloutGroupORM.id == group_id
+        )
+        .options(
+            selectinload(RolloutGroupORM.targets)
+        )
+    )
+
+    res = await db.execute(stmt)
+    group = res.scalar_one_or_none()
+    if not group:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Rollout Group not found"
+        )
+
+    return [TargetCreated.model_validate(target) for target in group.targets]
