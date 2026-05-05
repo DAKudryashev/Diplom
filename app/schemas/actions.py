@@ -40,6 +40,10 @@ class ActionOut(BaseModel):
     started_at: datetime | None
     finished_at: datetime | None
 
+    progress: int | None = None
+    message: str | None = None
+    last_feedback_at: datetime | None = None
+
     class Config:
         from_attributes = True
 

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -284,7 +283,11 @@ class ActionService:
                 400,
                 "Invalid status, allowed: running, finished, error",
             )
-
+        if payload.progress is not None:
+            action.progress = payload.progress
+        if payload.message is not None:
+            action.message = payload.message
+        action.last_feedback_at = datetime.now(timezone.utc)
         await self.db.commit()
         return group_id
 

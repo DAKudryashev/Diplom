@@ -68,6 +68,11 @@ class ActionORM(Base):
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
+    # фидбек
+    progress: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    message: Mapped[str | None] = mapped_column(String(1024), nullable=True)
+    last_feedback_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
     # Связи
     target: Mapped["TargetORM"] = relationship("TargetORM", back_populates="actions")
     distribution_set: Mapped["DistributionSetORM"] = relationship("DistributionSetORM")

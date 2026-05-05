@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from datetime import datetime
 
 
@@ -38,7 +38,7 @@ class ActionResponse(BaseModel):
 class FeedbackRequest(BaseModel):
     status: str  # running, finished, error
     message: str | None = None
-    progress: int | None = None  # процент выполнения
+    progress: int | None = Field(default=None, ge=0, le=100, description="success %")
 
 
 class ConfirmationRequest(BaseModel):
