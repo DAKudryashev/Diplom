@@ -169,7 +169,7 @@ async def unassign_target_type(controller_id: str, service: TargetService = Depe
 # --Assigned Distribution Set--
 
 @router.put(
-    '/{controller_id}/assignedDS',
+    '/{controller_id}/assigned_distribution_set',
     response_model=TargetCreated,
     responses={
         **OK,
@@ -193,7 +193,7 @@ async def assign_ds_to_target(
 
 
 @router.get(
-    '/{controller_id}/assignedDS',
+    '/{controller_id}/assigned_distribution_set',
     response_model=DistributionSetOut,
     responses={
         **OK,
@@ -208,7 +208,7 @@ async def get_assigned_distribution_set(controller_id: str,
 
 
 @router.delete(
-    '/{controller_id}/assignedDS',
+    '/{controller_id}/assigned_distribution_set',
     status_code=status.HTTP_204_NO_CONTENT,
     responses={
         **NO_CONTENT,

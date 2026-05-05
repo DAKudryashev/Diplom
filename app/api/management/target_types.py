@@ -126,7 +126,7 @@ async def unlock_target_type(
 
 
 @router.post(
-    '/{target_type_id}/compatible_DS_types',
+    '/{target_type_id}/compatible_distribution_set_types',
     response_model=list[DistributionTypeOut],
     status_code=status.HTTP_201_CREATED,
     responses={
@@ -148,7 +148,7 @@ async def add_compatible_distribution_set_types(
 
 
 @router.get(
-    '/{target_type_id}/compatible_DS_types',
+    '/{target_type_id}/compatible_distribution_set_types',
     response_model=list[DistributionTypeOut],
     responses={
         **OK,
@@ -163,7 +163,7 @@ async def get_compatible_distribution_set_types(
 
 
 @router.delete(
-    '/{target_type_id}/compatible_DS_types/{ds_type_id}',
+    '/{target_type_id}/compatible_distribution_set_types/{ds_type_id}',
     status_code=status.HTTP_204_NO_CONTENT,
     responses={
         **NO_CONTENT,

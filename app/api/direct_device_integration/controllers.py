@@ -73,7 +73,7 @@ async def get_next_action(
 
 
 @router.get(
-    "/{controller_id}/deploymentBase/{action_id}",
+    "/{controller_id}/deployment_base/{action_id}",
     response_model=ActionResponse,
     responses={
         **UNAUTHORIZED,
@@ -128,7 +128,7 @@ async def download_artifact(
 
 
 @router.post(
-    "/{controller_id}/deploymentBase/{action_id}/feedback",
+    "/{controller_id}/deployment_base/{action_id}/feedback",
     status_code=status.HTTP_200_OK,
     responses={
         status.HTTP_200_OK: {"description": "Feedback accepted"},
@@ -164,7 +164,7 @@ async def post_feedback(
 
 
 @router.get(
-    "/{controller_id}/confirmationBase/{action_id}",
+    "/{controller_id}/confirmation_base/{action_id}",
     response_model=ConfirmationStatusResponse,
     responses={
         **UNAUTHORIZED,
@@ -189,7 +189,7 @@ async def get_confirmation_status(
 
 
 @router.post(
-    "/{controller_id}/confirmationBase/{action_id}/feedback",
+    "/{controller_id}/confirmation_base/{action_id}/feedback",
     status_code=status.HTTP_200_OK,
     responses={
         status.HTTP_200_OK: {"description": "Confirmation accepted"},
@@ -225,7 +225,7 @@ async def post_confirmation_feedback(
 
 
 @router.post(
-    "/{controller_id}/cancelAction/{action_id}",
+    "/{controller_id}/cancel_action/{action_id}",
     status_code=status.HTTP_200_OK,
     responses={
         status.HTTP_200_OK: {"description": "Action cancelled"},
