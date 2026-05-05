@@ -46,6 +46,10 @@ class RolloutCreate(BaseModel):
     success_threshold: int = Field(100, ge=0, le=100)
     error_threshold: int = Field(0, ge=0, le=100)
 
+    forcetime: datetime | None = None
+    maintenance_window_start: datetime | None = None
+    maintenance_window_duration: int | None = Field(None, ge=0, description="Counted in seconds")
+
 
 class RolloutUpdate(BaseModel):
     name: str = Field(..., max_length=128)

@@ -339,7 +339,10 @@ class TargetService:
             ),
             type=ActionType.SOFT,
             confirmation_required=not target.auto_confirm,
-            created_at=datetime.now(timezone.utc)
+            created_at=datetime.now(timezone.utc),
+            forcetime=payload.forcetime,
+            maintenance_window_start=payload.maintenance_window_start,
+            maintenance_window_duration=payload.maintenance_window_duration
         )
 
         self.db.add(action)

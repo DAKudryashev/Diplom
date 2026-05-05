@@ -173,7 +173,10 @@ async def start_group(group_id: int) -> None:
                     status=ActionStatus.PENDING if target.auto_confirm else ActionStatus.WAITING_FOR_CONFIRMATION,
                     type=ActionType.SOFT,
                     confirmation_required=not target.auto_confirm,
-                    created_at=datetime.now(timezone.utc)
+                    created_at=datetime.now(timezone.utc),
+                    forcetime=rollout.forcetime,
+                    maintenance_window_start=rollout.maintenance_window_start,
+                    maintenance_window_duration=rollout.maintenance_window_duration,
                 )
                 db.add(action)
                 created_actions.append(action)

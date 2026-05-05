@@ -46,6 +46,11 @@ class RolloutORM(Base):
     success_threshold: Mapped[int] = mapped_column(Integer, default=100) # Процент успеха для запуска следующей группы (0-100)
     error_threshold: Mapped[int] = mapped_column(Integer, default=0) # Процент ошибок, после которого Rollout будет остановлен
 
+    # Отложенное обновление
+    forcetime: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    maintenance_window_start: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    maintenance_window_duration: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
     # Временные метки
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

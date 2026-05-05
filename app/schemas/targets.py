@@ -73,6 +73,9 @@ class TargetAutoconfirm(BaseModel):
 
 class AssignedDSPut(BaseModel):
     distribution_id: int
+    forcetime: datetime | None = None
+    maintenance_window_start: datetime | None = None
+    maintenance_window_duration: int | None = Field(None, ge=0, description="Counted in seconds")
 
 
 class AssignedTType(BaseModel):
