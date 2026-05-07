@@ -31,6 +31,10 @@ class Settings(BaseSettings):
     S3_REGION: str
     S3_PRESIGNED_URL_EXPIRATION: ClassVar[int] = 600  # секунды
 
+    # Подпись к файлам
+    SIGNATURE_PRIVATE_KEY_PATH: ClassVar[str] = "app/core/secrets/private.pem"
+    SIGNATURE_PUBLIC_KEY_PATH: ClassVar[str] = "app/core/secrets/public.pem"
+
     app_name: ClassVar[str] = 'Diplom OTA Server'
 
     class Config:

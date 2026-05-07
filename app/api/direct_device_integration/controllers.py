@@ -119,7 +119,7 @@ async def download_artifact(
     статусы: pending, running.
     """
 
-    return await service.download_for_controller(
+    return await service.download_artifact_package_for_controller(
         target=target,
         controller_id=controller_id,
         software_id=software_id,

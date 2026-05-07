@@ -269,6 +269,7 @@ class SoftwareModuleService:
                 download_url=storage.get_download_url(
                     meta["storage_path"]
                 ),
+                signature_path=meta.get("signature_path"),
                 software_module_id=software_id,
             )
 

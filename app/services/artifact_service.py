@@ -1,9 +1,12 @@
+import zipfile
+import io
 from fastapi import HTTPException
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.models.target import TargetORM
+from app.models.artifact import ArtifactORM
 from app.repositories.artifact import ArtifactRepository
 from app.repositories.action import ActionRepository
 from app.repositories.distribution_set import DistributionSetRepository
@@ -38,134 +41,103 @@ class ArtifactService:
 
 
     @staticmethod
-    def _build_download_response(artifact):
+    async def _build_download_response(artifact: ArtifactORM) -> StreamingResponse:
         """
-        Возвращает FileResponse / StreamingResponse.
+        Возвращает StreamingResponse.
         """
 
+        # Чтение основного файла
         storage = StorageFactory.get_storage()
-
         if settings.STORAGE_KIND == "local":
             file_path = settings.BASE_DIR / artifact.storage_path
-
             if not file_path.exists():
-                raise HTTPException(
-                    status_code=404,
-                    detail="File not found",
-                )
-
-            return FileResponse(
-                path=file_path,
-                filename=artifact.filename,
-                media_type="application/octet-stream",
-            )
-
-        if settings.STORAGE_KIND == "s3":
-            # Проксируем файл из S3
-            return StreamingResponse(
-                storage.get_file_stream(artifact.storage_path),
-                media_type="application/octet-stream",
-                headers={
-                    "Content-Disposition":
-                        f'attachment; filename="{artifact.filename}"'
-                },
-            )
-
-        raise HTTPException(
-            status_code=500,
-            detail="Unexpected storage kind",
-        )
-
-
-    # -- Management--
-    async def download_for_management(
-        self,
-        software_id: int,
-        artifact_id: int,
-    ) -> FileResponse | StreamingResponse:
-        """
-        Скачивание артефакта из Management API.
-        """
-
-        artifact = await self.artifact_repo.get_by_id_and_software_id(
-            artifact_id,
-            software_id,
-        )
-
-        if not artifact:
+                raise HTTPException(404, "File not found")
+            with open(file_path, "rb") as f:
+                file_data = f.read()
+        elif settings.STORAGE_KIND == "s3":
+            stream = storage.get_file_stream(artifact.storage_path)
+            file_data = b""
+            async for chunk in stream:
+                file_data += chunk
+        else:
             raise HTTPException(
-                status_code=404,
-                detail="Artifact not found or does not belong to this software module",
+                status_code=500,
+                detail="Unexpected storage kind",
             )
 
-        return self._build_download_response(artifact)
+        # Чтение подписи
+        if not artifact.signature_path:
+            raise HTTPException(404, "Signature not found")
+        if settings.STORAGE_KIND == "local":
+            sig_path = settings.BASE_DIR / artifact.signature_path
+            if not sig_path.exists():
+                raise HTTPException(404, "Signature file not found")
+            with open(sig_path, "rb") as f:
+                sig_data = f.read()
+        elif settings.STORAGE_KIND == "s3":
+            stream = storage.get_file_stream(artifact.signature_path)
+            sig_data = b""
+            async for chunk in stream:
+                sig_data += chunk
+        else:
+            raise HTTPException(
+                status_code=500,
+                detail="Unexpected storage kind",
+            )
 
+        # Формирование ZIP
+        zip_buffer = io.BytesIO()
+        with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zip_file:
+            zip_file.writestr(artifact.filename, file_data)
+            zip_file.writestr(f"{artifact.filename}.sig", sig_data)
+        zip_buffer.seek(0)
+
+        return StreamingResponse(
+            zip_buffer,
+            media_type="application/zip",
+            headers={"Content-Disposition": f'attachment; filename="{artifact.filename}.zip"'}
+        )
+
+
+    # --Management--
+    async def download_artifact_with_signature(
+            self,
+            software_id: int,
+            artifact_id: int,
+    ) -> StreamingResponse:
+        artifact = await self.artifact_repo.get_by_id_and_software_id(artifact_id, software_id)
+        if not artifact:
+            raise HTTPException(404, "Artifact not found")
+        return await self._build_download_response(artifact)
 
     # --DDI--
-    async def download_for_controller(
-        self,
-        target: TargetORM,
-        controller_id: str,
-        software_id: int,
-        artifact_id: int,
-    ) -> FileResponse | StreamingResponse:
-        """
-        Скачивание артефакта устройством из DDI API.
-        """
+    async def download_artifact_package_for_controller(
+            self,
+            target: TargetORM,
+            controller_id: str,
+            software_id: int,
+            artifact_id: int,
+    ) -> StreamingResponse:
+        self._ensure_controller_access(target, controller_id)
 
-        self._ensure_controller_access(
-            target=target,
-            controller_id=controller_id,
-        )
-
-        artifact = await self.artifact_repo.get_with_software_module(
-            artifact_id
-        )
-        if not artifact:
-            raise HTTPException(
-                status_code=404,
-                detail="Artifact not found",
-            )
-
-        if artifact.software_module.id != software_id:
-            raise HTTPException(
-                404,
-                "Artifact not found for this software module",
-            )
+        artifact = await self.artifact_repo.get_with_software_module(artifact_id)
+        if not artifact or artifact.software_module.id != software_id:
+            raise HTTPException(404, "Artifact not found")
 
         if target.assigned_distribution_set_id is None:
-            raise HTTPException(
-                status_code=403,
-                detail="No distribution set assigned to this target",
-            )
+            raise HTTPException(403, "No distribution set assigned")
 
-        distribution = await self.distribution_repo.get_with_software_modules(
-            target.assigned_distribution_set_id
-        )
-
-        if not distribution:
-            raise HTTPException(
-                status_code=403,
-                detail="Assigned distribution set not found",
-            )
-
-        if artifact.software_module not in distribution.software_modules:
-            raise HTTPException(
-                status_code=403,
-                detail="Software module not part of assigned distribution set",
-            )
+        distribution = await self.distribution_repo.get_with_software_modules(target.assigned_distribution_set_id)
+        if not distribution or artifact.software_module not in distribution.software_modules:
+            raise HTTPException(403, "Software module not part of assigned distribution set")
 
         active_action = await self.action_repo.get_active_for_controller(
             target_id=target.id,
             distribution_id=target.assigned_distribution_set_id,
         )
-
         if not active_action:
-            raise HTTPException(
-                status_code=403,
-                detail="No active action that allows download",
-            )
+            raise HTTPException(403, "No active action that allows download")
 
-        return self._build_download_response(artifact)
+        return await self._build_download_response(artifact)
 
 

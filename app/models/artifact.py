@@ -21,6 +21,9 @@ class ArtifactORM(Base):
     storage_path: Mapped[str] = mapped_column(String(1024), nullable=False)
     download_url: Mapped[str] = mapped_column(String(1024), nullable=False)
 
+    signature_path: Mapped[str | None] = mapped_column(String(1024), nullable=True)
+    signature_url: Mapped[str | None] = mapped_column(String(1024), nullable=True)
+
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     software_module_id: Mapped[int | None] = mapped_column(Integer,

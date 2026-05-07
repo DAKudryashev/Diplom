@@ -7,7 +7,7 @@ from app.services.artifact_service import ArtifactService
 from app.api.responses import NOT_FOUND, INTERNAL_ERROR
 
 
-router = APIRouter(tags=['Download Artifacts'])
+router = APIRouter(tags=['Download Artifacts'], prefix='/software_modules')
 
 
 def get_service(db: AsyncSession = Depends(get_db)) -> ArtifactService:
@@ -15,7 +15,7 @@ def get_service(db: AsyncSession = Depends(get_db)) -> ArtifactService:
 
 
 @router.get(
-    "/software_modules/{software_id}/artifacts/{artifact_id}/file",
+    "/{software_id}/artifacts/{artifact_id}/file",
     status_code=status.HTTP_200_OK,
     responses={
         status.HTTP_200_OK: {"description": "Artifact file stream"},
@@ -32,7 +32,7 @@ async def download_artifact(
     Скачивает артефакт.
     """
 
-    return await service.download_for_management(
+    return await service.download_artifact_with_signature(
         software_id,
         artifact_id
     )
