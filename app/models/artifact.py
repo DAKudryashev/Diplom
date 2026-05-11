@@ -6,7 +6,6 @@ from sqlalchemy import DateTime, String, Integer, func, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
-from app.core.config import settings
 
 
 class ArtifactORM(Base):

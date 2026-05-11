@@ -55,6 +55,25 @@ class DistributionSetRepository:
         return result.scalar_one_or_none()
 
 
+    async def get_with_software_modules_and_type(self, ds_id: int) -> DistributionSetORM | None:
+        """DS + DS Type + Software Modules"""
+
+        stmt = (
+            select(DistributionSetORM)
+            .where(
+                DistributionSetORM.id == ds_id,
+                DistributionSetORM.deleted == False
+            )
+            .options(
+                selectinload(DistributionSetORM.software_modules),
+                selectinload(DistributionSetORM.distribution_type)
+            )
+        )
+
+        result = await self.db.execute(stmt)
+        return result.scalar_one_or_none()
+
+
     async def get_all_with_software_modules(self) -> list[DistributionSetORM]:
 
         stmt = (
