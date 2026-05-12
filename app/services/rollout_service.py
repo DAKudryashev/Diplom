@@ -186,6 +186,11 @@ class RolloutService:
 
     async def get_groups(self, rollout_id: int) -> list[RolloutGroupOut]:
         rollout_groups = await self.repo.get_all_groups(rollout_id)
+        if not rollout_groups:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Rollout not found"
+            )
         return [RolloutGroupOut.model_validate(rollout_group) for rollout_group in rollout_groups]
 
 
