@@ -24,6 +24,7 @@ class DistributionSetCreated(BaseModel):
     locked: bool = False
     deleted: bool = False
     created_at: datetime
+    created_by: str
     updated_at: datetime | None = None
 
     distribution_type_id: int | None = None

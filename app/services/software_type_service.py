@@ -50,7 +50,8 @@ class SoftwareTypeService:
 
     async def create(
         self,
-        payload: SoftwareTypeCreate
+        payload: SoftwareTypeCreate,
+        created_by: str
     ) -> SoftwareTypeOut:
         """Создает тип Software Module."""
         await self._ensure_name_unique(payload.name)
@@ -59,6 +60,7 @@ class SoftwareTypeService:
             name=payload.name,
             description=payload.description,
             max_assignments=payload.max_assignments,
+            created_by=created_by
         )
 
         self.db.add(software_type)

@@ -23,6 +23,7 @@ class TargetTypeOut(BaseModel):
     locked: bool
 
     created_at: datetime
+    created_by: str
     updated_at: datetime | None
 
     class Config:

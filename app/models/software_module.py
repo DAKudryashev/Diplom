@@ -17,11 +17,11 @@ class SoftwareModuleORM(Base):
     name: Mapped[str] = mapped_column(String(256))
     version: Mapped[str] = mapped_column(String(64))
     type_id: Mapped[int | None] = mapped_column(ForeignKey("software_types.id"), nullable=True)
-    # ype: Mapped[SoftwareModuleType] = mapped_column(Enum(SoftwareModuleType), nullable=False)
     description: Mapped[str | None] = mapped_column(String(256), nullable=True)
     locked: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    created_by: Mapped[str] = mapped_column(String(64), nullable=False)
     artifacts_count: Mapped[int] = mapped_column(Integer, default=0)
 
     artifacts: Mapped[list[ArtifactORM]] = relationship(

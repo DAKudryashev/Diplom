@@ -51,6 +51,7 @@ class TargetCreated(BaseModel):
     installed_distribution_set_id: int | None = None
 
     created_at: datetime
+    created_by: str
     updated_at: datetime | None = None
 
 

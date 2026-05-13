@@ -63,7 +63,8 @@ class TargetTypeService:
 
     async def create_target_type(
         self,
-        payload: TargetTypeCreate
+        payload: TargetTypeCreate,
+        created_by: str
     ) -> TargetTypeOut:
         """
         Создает тип устройства.
@@ -72,7 +73,8 @@ class TargetTypeService:
 
         target_type = TargetTypeORM(
             name=payload.name,
-            description=payload.description
+            description=payload.description,
+            created_by=created_by
         )
 
         self.db.add(target_type)

@@ -38,6 +38,7 @@ class DistributionSetService:
     async def create(
         self,
         payload: DistributionSetCreate,
+        created_by: str
     ) -> DistributionSetCreated:
         """Создает Distribution Set."""
 
@@ -45,6 +46,7 @@ class DistributionSetService:
             name=payload.name,
             version=payload.version,
             description=payload.description,
+            created_by=created_by
         )
 
         self.db.add(distribution)

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Any, Coroutine
 
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -34,7 +33,11 @@ class RolloutService:
 
     # --CRUD--
 
-    async def create(self, payload: RolloutCreate) -> RolloutCreated:
+    async def create(
+        self,
+        payload: RolloutCreate,
+        created_by: str
+    ) -> RolloutCreated:
         # Дубликаты имени Rollout
         exists_flag = await self.repo.is_rollout_name_exists(payload.name)
         if exists_flag:
@@ -67,7 +70,8 @@ class RolloutService:
             group_size=payload.group_size,
             success_threshold=payload.success_threshold,
             error_threshold=payload.error_threshold,
-            status=RolloutStatus.CREATING
+            status=RolloutStatus.CREATING,
+            created_by=created_by
         )
         self.db.add(rollout)
         await self.db.commit()

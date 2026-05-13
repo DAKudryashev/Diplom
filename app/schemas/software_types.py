@@ -19,6 +19,7 @@ class SoftwareTypeOut(BaseModel):
     description: str | None
 
     created_at: datetime
+    created_by: str
     updated_at: datetime | None
     max_assignments: int | None
 

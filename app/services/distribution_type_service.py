@@ -29,7 +29,8 @@ class DistributionTypeService:
 
     async def create(
         self,
-        payload: DistributionTypeCreate
+        payload: DistributionTypeCreate,
+        created_by: str
     ) -> DistributionTypeOut:
         """Создает тип Distribution Set."""
 
@@ -43,7 +44,8 @@ class DistributionTypeService:
 
         distribution_type = DistributionTypeORM(
             name=payload.name,
-            description=payload.description
+            description=payload.description,
+            created_by=created_by
         )
 
         self.db.add(distribution_type)
@@ -281,6 +283,7 @@ class DistributionTypeService:
                     max_assignments=sm_type.max_assignments,
                     is_mandatory=is_mandatory,
                     created_at=sm_type.created_at,
+                    created_by=sm_type.created_by,
                     updated_at=sm_type.updated_at
                 )
             )
@@ -332,6 +335,7 @@ class DistributionTypeService:
             max_assignments=sm_type.max_assignments,
             is_mandatory=is_mandatory,
             created_at=sm_type.created_at,
+            created_by=sm_type.created_by,
             updated_at=sm_type.updated_at
         )
 

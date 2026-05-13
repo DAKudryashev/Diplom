@@ -15,6 +15,9 @@ from app.schemas.software_types import SoftwareTypeOut
 
 from app.services.software_module_service import SoftwareModuleService
 
+from app.models.user import UserORM
+from app.core.security import require_role
+
 from app.api.responses import CREATED, OK, VALIDATION_ERROR, NOT_FOUND, CONFLICT, NO_CONTENT
 
 
@@ -37,9 +40,10 @@ def get_service(db: AsyncSession = Depends(get_db)) -> SoftwareModuleService:
 async def create_software_module(
     payload: SoftwareModuleCreate,
     service: SoftwareModuleService = Depends(get_service),
+    current_user: UserORM = Depends(require_role("write"))
 ) -> SoftwareModuleCreated:
     """Создает Software Module"""
-    return await service.create(payload)
+    return await service.create(payload, created_by=current_user.username)
 
 
 @router.put(
@@ -143,6 +147,7 @@ async def upload_artifact(
     software_id: int,
     file: UploadFile = File(...),
     service: SoftwareModuleService = Depends(get_service),
+    current_user: UserORM = Depends(require_role("write"))
 ) -> ArtifactOut:
     """
     Привязывает файл (Artifact) к Software Module.
@@ -150,7 +155,7 @@ async def upload_artifact(
     Создает в БД запись с metadata файла.
     (ВНИМАНИЕ: рекомендуется не смешивать типы хранения при работе, может вызвать ошибки.)
     """
-    return await service.upload_artifact(software_id, file)
+    return await service.upload_artifact(software_id, file, created_by=current_user.username)
 
 
 @router.get(

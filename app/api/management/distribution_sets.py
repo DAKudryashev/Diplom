@@ -20,6 +20,9 @@ from app.services.distribution_metadata_service import DistributionMetadataServi
 from app.schemas.distribution_types import DistributionTypeOut
 from app.schemas.software_modules import SoftwareModuleCreated
 
+from app.models.user import UserORM
+from app.core.security import require_role
+
 from app.api.responses import CREATED, OK, VALIDATION_ERROR, NOT_FOUND, CONFLICT, NO_CONTENT
 
 
@@ -45,10 +48,11 @@ def get_metadata_service(db: AsyncSession = Depends(get_db)) -> DistributionMeta
 )
 async def create_distribution(
     payload: DistributionSetCreate,
-    service: DistributionSetService = Depends(get_service)
+    service: DistributionSetService = Depends(get_service),
+    current_user: UserORM = Depends(require_role("write"))
 ) -> DistributionSetCreated:
     """Создает Distribution Set."""
-    return await service.create(payload)
+    return await service.create(payload, created_by=current_user.username)
 
 
 @router.put(

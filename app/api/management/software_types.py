@@ -11,6 +11,9 @@ from app.schemas.software_types import (
 
 from app.services.software_type_service import SoftwareTypeService
 
+from app.models.user import UserORM
+from app.core.security import require_role
+
 from app.api.responses import CREATED, OK, VALIDATION_ERROR, NOT_FOUND, NO_CONTENT
 
 
@@ -38,10 +41,11 @@ def get_service(
 )
 async def create_software_type(
     payload: SoftwareTypeCreate,
-    service: SoftwareTypeService = Depends(get_service)
+    service: SoftwareTypeService = Depends(get_service),
+    current_user: UserORM = Depends(require_role("write"))
 ) -> SoftwareTypeOut:
     """Создает тип Software Module."""
-    return await service.create(payload)
+    return await service.create(payload, created_by=current_user.username)
 
 
 @router.put(

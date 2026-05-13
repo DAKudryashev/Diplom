@@ -82,7 +82,8 @@ class TargetService:
 
     async def create_target(
         self,
-        payload: TargetCreate
+        payload: TargetCreate,
+        created_by: str
     ) -> TargetCreated:
         """
         Создает целевое устройство (Target).
@@ -97,7 +98,8 @@ class TargetService:
             controller_id=payload.controller_id,
             name=payload.name,
             description=payload.description,
-            security_token_hash=device_token
+            security_token_hash=device_token,
+            created_by=created_by
         )
 
         # Добавление в БД

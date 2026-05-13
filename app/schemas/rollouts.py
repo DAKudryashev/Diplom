@@ -60,6 +60,7 @@ class RolloutCreated(RolloutCreate):
     id: int
     status: RolloutStatus = RolloutStatus.CREATING
     created_at: datetime
+    created_by: str
     started_at: datetime | None = None
     finished_at: datetime | None = None
 

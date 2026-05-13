@@ -10,6 +10,9 @@ from app.tasks.rollout_tasks import prepare_rollout_groups, start_group, enqueue
 
 from app.services.rollout_service import RolloutService
 
+from app.models.user import UserORM
+from app.core.security import require_role
+
 from app.api.responses import CONFLICT, NOT_FOUND, OK, CREATED, VALIDATION_ERROR, NO_CONTENT
 
 
@@ -34,13 +37,14 @@ def get_service(db: AsyncSession = Depends(get_db)):
 async def create_rollout(
     payload: RolloutCreate,
     background_tasks: BackgroundTasks,
-    service: RolloutService = Depends(get_service)
+    service: RolloutService = Depends(get_service),
+    current_user: UserORM = Depends(require_role("write"))
 ) -> RolloutCreated:
     """
     Создает Rollout в соответствии с задаваемыми параметрами. Подготовка групп происходит в
     фоновой задаче после ответа.
     """
-    rollout = await service.create(payload)
+    rollout = await service.create(payload, created_by=current_user.username)
 
     # Запускаем фоновую задачу на подготовку групп
     background_tasks.add_task(prepare_rollout_groups, rollout.id)

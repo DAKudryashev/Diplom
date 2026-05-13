@@ -99,6 +99,7 @@ class SoftwareModuleService:
     async def create(
         self,
         payload: SoftwareModuleCreate,
+        created_by: str
     ) -> SoftwareModuleCreated:
         """Создает Software Module"""
 
@@ -106,6 +107,7 @@ class SoftwareModuleService:
             name=payload.name,
             version=payload.version,
             description=payload.description,
+            created_by=created_by
         )
 
         self.db.add(software)
@@ -237,6 +239,7 @@ class SoftwareModuleService:
         self,
         software_id: int,
         file: UploadFile,
+        created_by: str
     ) -> ArtifactOut:
         """
         Привязывает файл (Artifact) к Software Module.
@@ -271,6 +274,7 @@ class SoftwareModuleService:
                 ),
                 signature_path=meta.get("signature_path"),
                 software_module_id=software_id,
+                created_by=created_by
             )
 
             self.db.add(artifact)

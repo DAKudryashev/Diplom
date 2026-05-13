@@ -79,14 +79,6 @@ class TargetORM(Base):
     target_metadata: Mapped[list["TargetMetadataORM"]] = relationship(
         "TargetMetadataORM", back_populates="target", cascade="all, delete-orphan"
     )
-    # # Атрибуты (ключ-значение, обычно динамические от устройства)
-    # attributes: Mapped[list[TargetAttributesORM]] = relationship(
-    #     "TargetAttributesORM", back_populates="target", cascade="all, delete-orphan"
-    # )
-    # Теги (many-to-many)
-    # tags: Mapped[list[TargetTagORM]] = relationship(
-    #     "TargetTagORM", secondary=target_tag_association, back_populates="targets"
-    # )
 
     # Действия, связанные с этим устройством
     actions: Mapped[list["ActionORM"]] = relationship(
@@ -96,8 +88,7 @@ class TargetORM(Base):
     # Аудит
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), onupdate=func.now())
-    # created_by: Mapped[str | None] = mapped_column(String(64), nullable=True)   # кто создал
-    # last_modified_by: Mapped[str | None] = mapped_column(String(64), nullable=True)  # кто изменил
+    created_by: Mapped[str] = mapped_column(String(64), nullable=False)
 
     # Индексы
     __table_args__ = (

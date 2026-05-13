@@ -25,6 +25,7 @@ class SoftwareModuleCreated(BaseModel):
 
     locked: bool = False
     created_at: datetime
+    created_by: str
     updated_at: datetime | None = None
     artifacts_count: int = 0
 

@@ -14,6 +14,7 @@ class ArtifactOut(BaseModel):
     download_url: str = Field(..., min_length=3, max_length=1024)
 
     created_at: datetime
+    created_by: str
 
     software_module_id: int | None
 

@@ -13,6 +13,9 @@ from app.schemas.distribution_types import DistributionTypeOut
 
 from app.services.target_type_service import TargetTypeService
 
+from app.models.user import UserORM
+from app.core.security import require_role
+
 from app.api.responses import CREATED, OK, VALIDATION_ERROR, NOT_FOUND, CONFLICT, NO_CONTENT
 
 
@@ -35,10 +38,11 @@ def get_service(db: AsyncSession = Depends(get_db)):
 )
 async def create_target_type(
     payload: TargetTypeCreate,
-    service: TargetTypeService = Depends(get_service)
+    service: TargetTypeService = Depends(get_service),
+    current_user: UserORM = Depends(require_role("write"))
 ) -> TargetTypeOut:
     """Создает тип устройства."""
-    return await service.create_target_type(payload)
+    return await service.create_target_type(payload, created_by=current_user.username)
 
 
 @router.put(

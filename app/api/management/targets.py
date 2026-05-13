@@ -17,6 +17,9 @@ from app.services.target_metadata_service import TargetMetadataService
 
 from app.tasks.rollout_tasks import enqueue_next_group_by_group_id
 
+from app.models.user import UserORM
+from app.core.security import require_role
+
 from app.api.responses import CREATED, OK, VALIDATION_ERROR, NOT_FOUND, CONFLICT, NO_CONTENT
 
 
@@ -43,9 +46,13 @@ def get_metadata_service(db: AsyncSession = Depends(get_db)) -> TargetMetadataSe
         **VALIDATION_ERROR
     }
 )
-async def create_target(payload: TargetCreate, service: TargetService = Depends(get_service)) -> TargetCreated:
+async def create_target(
+    payload: TargetCreate,
+    service: TargetService = Depends(get_service),
+    current_user: UserORM = Depends(require_role("write"))
+) -> TargetCreated:
     """Создает целевое устройство (Target)."""
-    return await service.create_target(payload)
+    return await service.create_target(payload, created_by=current_user.username)
 
 
 @router.put(

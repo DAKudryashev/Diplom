@@ -13,6 +13,9 @@ from app.schemas.distribution_types import (
 
 from app.services.distribution_type_service import DistributionTypeService
 
+from app.models.user import UserORM
+from app.core.security import require_role
+
 from app.api.responses import CREATED, OK, VALIDATION_ERROR, NOT_FOUND, NO_CONTENT
 
 
@@ -39,9 +42,10 @@ def get_service(
 async def create_distribution_type(
     payload: DistributionTypeCreate,
     service: DistributionTypeService = Depends(get_service),
+    current_user: UserORM = Depends(require_role("write"))
 ) -> DistributionTypeOut:
     """Создает тип Distribution Set."""
-    return await service.create(payload)
+    return await service.create(payload, created_by=current_user.username)
 
 
 @router.put(
