@@ -16,11 +16,11 @@ from app.models.target import TargetORM
 from app.models.user import UserORM
 
 
-# Используется PBKDF2 без нативных зависимостей
+# Хеширование, используется PBKDF2 без нативных зависимостей
 pwd_context = CryptContext(schemes=["pbkdf2_sha256"], deprecated="auto")
 
 
-# --Устройства--
+# --Device Auth--
 
 def generate_device_token() -> str:
     """Генерация токена устройства"""
@@ -91,7 +91,7 @@ async def authenticate_device(
     return target
 
 
-# --Пользователи--
+# --User Auth (JWT)--
 
 http_bearer = HTTPBearer(auto_error=False)
 
@@ -102,6 +102,10 @@ def create_access_token(data: dict, expires_delta: timedelta | None = None) -> s
     expire = datetime.now(timezone.utc) + (expires_delta or timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES))
     to_encode.update({"exp": expire})
     return jwt.encode(to_encode, settings.JWT_SECRET_KEY, algorithm="HS256")
+
+
+def create_refresh_token() -> str:
+    return secrets.token_urlsafe(64)
 
 
 async def get_current_user(
@@ -135,3 +139,4 @@ def require_role(required_role: str):
 
 RequireRead = Depends(require_role("read"))
 RequireWrite = Depends(require_role("write"))
+

@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     DATABASE_URL: str
 
     # Настройки хранения
-    STORAGE_KIND: ClassVar[Literal["s3","local"]] = 's3'
+    STORAGE_KIND: Literal["s3","local"] = 's3'
 
     # Локальное хранения
     BASE_DIR: ClassVar[Path] = find_project_root()
@@ -31,13 +31,14 @@ class Settings(BaseSettings):
     S3_REGION: str
     S3_PRESIGNED_URL_EXPIRATION: ClassVar[int] = 600  # секунды
 
-    # JWT
+    # JWT и Refresh token
     JWT_SECRET_KEY: str
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
+    ACCESS_TOKEN_EXPIRE_MINUTES: ClassVar[int] = 30
+    REFRESH_TOKEN_EXPIRE_DAYS: ClassVar[int] = 7
 
     # Подпись к файлам
-    SIGNATURE_PRIVATE_KEY_PATH: ClassVar[str] = "app/core/secrets/private.pem"
-    SIGNATURE_PUBLIC_KEY_PATH: ClassVar[str] = "app/core/secrets/public.pem"
+    SIGNATURE_PRIVATE_KEY_PATH: str = "app/core/secrets/private.pem"
+    SIGNATURE_PUBLIC_KEY_PATH: str = "app/core/secrets/public.pem"
 
     app_name: ClassVar[str] = 'Diplom OTA Server'
 

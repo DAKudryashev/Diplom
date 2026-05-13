@@ -11,6 +11,7 @@ from app.models.software_type import SoftwareTypeORM
 from app.models.rollout import RolloutORM
 from app.models.rollout_group import RolloutGroupORM
 from app.models.user import UserORM
+from app.models.user_refresh_token import UserRefreshTokenORM
 
 
 __all__ = [
@@ -26,5 +27,6 @@ __all__ = [
     "SoftwareTypeORM",
     "RolloutORM",
     "RolloutGroupORM",
-    "UserORM"
+    "UserORM",
+    "UserRefreshTokenORM"
 ]

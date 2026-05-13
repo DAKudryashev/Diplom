@@ -1,6 +1,6 @@
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.interval import IntervalTrigger
-from app.tasks.jobs import enforce_forcetime_job
+from app.tasks.jobs import enforce_forcetime_job, cleanup_expired_refresh_tokens
 
 def start_scheduler():
     scheduler = AsyncIOScheduler()
@@ -10,5 +10,10 @@ def start_scheduler():
         id="enforce_forcetime",
         replace_existing=True
     )
+    scheduler.add_job(
+        cleanup_expired_refresh_tokens,
+        trigger=IntervalTrigger(days=1),
+        id="cleanup_tokens",
+        replace_existing=True)
     scheduler.start()
     return scheduler
