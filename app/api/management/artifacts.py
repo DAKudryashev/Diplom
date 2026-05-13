@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
+from app.core.security import RequireRead
 from app.services.artifact_service import ArtifactService
 
 from app.api.responses import NOT_FOUND, INTERNAL_ERROR
@@ -17,6 +18,7 @@ def get_service(db: AsyncSession = Depends(get_db)) -> ArtifactService:
 @router.get(
     "/{software_id}/artifacts/{artifact_id}/file",
     status_code=status.HTTP_200_OK,
+    dependencies=[RequireRead],
     responses={
         status.HTTP_200_OK: {"description": "Artifact file stream"},
         **NOT_FOUND,

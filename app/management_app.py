@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 
 from app.api.management import (targets,target_types, distribution_sets, distribution_types,
-                                artifacts, software_modules, actions, software_types, rollouts)
+                                artifacts, software_modules, actions, software_types, rollouts, auth)
 from app.core.openapi_tags import management_tags
 
 management_app = FastAPI(
@@ -23,4 +23,5 @@ management_app.include_router(distribution_types.router)
 management_app.include_router(software_modules.router)
 management_app.include_router(software_types.router)
 management_app.include_router(artifacts.router)
+management_app.include_router(auth.router)
 

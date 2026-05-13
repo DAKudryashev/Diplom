@@ -1,19 +1,26 @@
 from __future__ import annotations
 
 import secrets
+from datetime import datetime, timedelta, timezone
 from passlib.context import CryptContext
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from fastapi import Depends, HTTPException, status, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from jose import JWTError, jwt
 
+from app.core.config import settings
 from app.db.session import get_db
+
 from app.models.target import TargetORM
+from app.models.user import UserORM
 
 
 # Используется PBKDF2 без нативных зависимостей
 pwd_context = CryptContext(schemes=["pbkdf2_sha256"], deprecated="auto")
 
+
+# --Устройства--
 
 def generate_device_token() -> str:
     """Генерация токена устройства"""
@@ -64,46 +71,6 @@ class TargetTokenAuth(HTTPBearer):
 target_token_auth = TargetTokenAuth()
 
 
-# # Для первого этапа, пока храним токен в открытом виде, используем простое сравнение.
-# def extract_device_token_from_header(authorization: str | None) -> str:
-#     """Extract token from Authorization header (scheme: TargetToken)."""
-#     if not authorization:
-#         raise HTTPException(
-#             status_code=status.HTTP_401_UNAUTHORIZED,
-#             detail="Missing Authorization header",
-#             headers={"WWW-Authenticate": "TargetToken"},
-#         )
-#     parts = authorization.split()
-#     if len(parts) != 2 or parts[0].lower() != "targettoken":
-#         raise HTTPException(
-#             status_code=status.HTTP_401_UNAUTHORIZED,
-#             detail="Invalid Authorization header format. Expected 'TargetToken <token>'",
-#             headers={"WWW-Authenticate": "TargetToken"},
-#         )
-#     return parts[1]
-
-
-# async def get_target_by_controller_id(
-#     controller_id: str,
-#     db: AsyncSession = Depends(get_db)
-# ) -> TargetORM:
-#     """В будущем выносится в отдельный файл"""
-#     stmt = select(TargetORM).where(
-#         TargetORM.controller_id == controller_id,
-#         TargetORM.deleted == False
-#     )
-#
-#     target = (await db.execute(stmt)).scalar_one_or_none()
-#
-#     if not target:
-#         raise HTTPException(
-#             status_code=status.HTTP_404_NOT_FOUND,
-#             detail="Target not found"
-#         )
-#
-#     return target
-
-
 async def authenticate_device(
     token: str = Depends(target_token_auth),
     db: AsyncSession = Depends(get_db)
@@ -122,3 +89,49 @@ async def authenticate_device(
             headers={"WWW-Authenticate": "TargetToken"},
         )
     return target
+
+
+# --Пользователи--
+
+http_bearer = HTTPBearer(auto_error=False)
+
+
+def create_access_token(data: dict, expires_delta: timedelta | None = None) -> str:
+    """Создание Bearer токена доступа для аутентификации пользователей"""
+    to_encode = data.copy()
+    expire = datetime.now(timezone.utc) + (expires_delta or timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES))
+    to_encode.update({"exp": expire})
+    return jwt.encode(to_encode, settings.JWT_SECRET_KEY, algorithm="HS256")
+
+
+async def get_current_user(
+    credentials: HTTPAuthorizationCredentials = Depends(http_bearer),
+    db: AsyncSession = Depends(get_db)
+) -> UserORM:
+    if not credentials:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    token = credentials.credentials
+    try:
+        payload = jwt.decode(token, settings.JWT_SECRET_KEY, algorithms=["HS256"])
+        user_id = int(payload.get("sub"))
+    except (JWTError, ValueError):
+        raise HTTPException(status_code=401, detail="Invalid token")
+    result = await db.execute(select(UserORM).where(UserORM.id == user_id))
+    user = result.scalar_one_or_none()
+    if not user:
+        raise HTTPException(status_code=401, detail="User not found")
+    return user
+
+
+def require_role(required_role: str):
+    async def role_checker(current_user: UserORM = Depends(get_current_user)):
+        if current_user.role.value == "write":
+            return current_user
+        if current_user.role.value == "read" and required_role == "read":
+            return current_user
+        raise HTTPException(status_code=403, detail="Insufficient privileges")
+    return role_checker
+
+
+RequireRead = Depends(require_role("read"))
+RequireWrite = Depends(require_role("write"))
