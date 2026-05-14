@@ -5,7 +5,7 @@ from app.db.session import get_db
 from app.core.security import RequireRead
 from app.services.artifact_service import ArtifactService
 
-from app.api.responses import NOT_FOUND, INTERNAL_ERROR
+from app.api.responses import NOT_FOUND, INTERNAL_ERROR, UNAUTHORIZED, FORBIDDEN
 
 
 router = APIRouter(tags=['Download Artifacts'], prefix='/software_modules')
@@ -22,7 +22,9 @@ def get_service(db: AsyncSession = Depends(get_db)) -> ArtifactService:
     responses={
         status.HTTP_200_OK: {"description": "Artifact file stream"},
         **NOT_FOUND,
-        **INTERNAL_ERROR
+        **INTERNAL_ERROR,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def download_artifact(

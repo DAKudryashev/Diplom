@@ -14,9 +14,9 @@ from app.schemas.distribution_types import DistributionTypeOut
 from app.services.target_type_service import TargetTypeService
 
 from app.models.user import UserORM
-from app.core.security import require_role
+from app.core.security import require_role, RequireWrite, RequireRead
 
-from app.api.responses import CREATED, OK, VALIDATION_ERROR, NOT_FOUND, CONFLICT, NO_CONTENT
+from app.api.responses import CREATED, OK, VALIDATION_ERROR, NOT_FOUND, CONFLICT, NO_CONTENT, UNAUTHORIZED, FORBIDDEN
 
 
 router = APIRouter(tags=['Target Types'], prefix='/target_types')
@@ -33,7 +33,9 @@ def get_service(db: AsyncSession = Depends(get_db)):
     responses={
         **CREATED,
         status.HTTP_409_CONFLICT: {"description": "Target type name already exists"},
-        **VALIDATION_ERROR
+        **VALIDATION_ERROR,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def create_target_type(
@@ -49,11 +51,14 @@ async def create_target_type(
     '/{target_type_id}',
     response_model=TargetTypeOut,
     status_code=status.HTTP_200_OK,
+    dependencies=[RequireWrite],
     responses={
         **OK,
         **NOT_FOUND,
         status.HTTP_409_CONFLICT: {"description": "Target type name already exists"},
-        **VALIDATION_ERROR
+        **VALIDATION_ERROR,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def update_target_type(
@@ -68,8 +73,11 @@ async def update_target_type(
 @router.get(
     '',
     response_model=list[TargetTypeOut],
+    dependencies=[RequireRead],
     responses={
-        **OK
+        **OK,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def get_target_types(
@@ -82,9 +90,12 @@ async def get_target_types(
 @router.get(
     '/{target_type_id}',
     response_model=TargetTypeOut,
+    dependencies=[RequireRead],
     responses={
         **OK,
-        **NOT_FOUND
+        **NOT_FOUND,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def get_target_type_by_id(
@@ -98,10 +109,13 @@ async def get_target_type_by_id(
 @router.delete(
     '/{target_type_id}',
     status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[RequireWrite],
     responses={
         **NO_CONTENT,
         **NOT_FOUND,
-        **CONFLICT
+        **CONFLICT,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def delete_target_type(
@@ -115,10 +129,13 @@ async def delete_target_type(
 @router.delete(
     '/{target_type_id}/locked',
     status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[RequireWrite],
     responses={
         **NO_CONTENT,
         **NOT_FOUND,
-        **CONFLICT
+        **CONFLICT,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def unlock_target_type(
@@ -133,11 +150,14 @@ async def unlock_target_type(
     '/{target_type_id}/compatible_distribution_set_types',
     response_model=list[DistributionTypeOut],
     status_code=status.HTTP_201_CREATED,
+    dependencies=[RequireWrite],
     responses={
         **CREATED,
         **NOT_FOUND,
         status.HTTP_409_CONFLICT: {"description": "Some distribution set types not found"},
-        **VALIDATION_ERROR
+        **VALIDATION_ERROR,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def add_compatible_distribution_set_types(
@@ -154,9 +174,12 @@ async def add_compatible_distribution_set_types(
 @router.get(
     '/{target_type_id}/compatible_distribution_set_types',
     response_model=list[DistributionTypeOut],
+    dependencies=[RequireRead],
     responses={
         **OK,
-        **NOT_FOUND
+        **NOT_FOUND,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def get_compatible_distribution_set_types(
@@ -169,9 +192,12 @@ async def get_compatible_distribution_set_types(
 @router.delete(
     '/{target_type_id}/compatible_distribution_set_types/{ds_type_id}',
     status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[RequireWrite],
     responses={
         **NO_CONTENT,
-        **NOT_FOUND
+        **NOT_FOUND,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def delete_compatible_distribution_set_type(

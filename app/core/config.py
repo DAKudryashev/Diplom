@@ -33,7 +33,7 @@ class Settings(BaseSettings):
 
     # JWT и Refresh token
     JWT_SECRET_KEY: str
-    ACCESS_TOKEN_EXPIRE_MINUTES: ClassVar[int] = 30
+    ACCESS_TOKEN_EXPIRE_MINUTES: ClassVar[int] = 15
     REFRESH_TOKEN_EXPIRE_DAYS: ClassVar[int] = 7
 
     # Подпись к файлам

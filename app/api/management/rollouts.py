@@ -11,9 +11,9 @@ from app.tasks.rollout_tasks import prepare_rollout_groups, start_group, enqueue
 from app.services.rollout_service import RolloutService
 
 from app.models.user import UserORM
-from app.core.security import require_role
+from app.core.security import require_role, RequireWrite, RequireRead
 
-from app.api.responses import CONFLICT, NOT_FOUND, OK, CREATED, VALIDATION_ERROR, NO_CONTENT
+from app.api.responses import CONFLICT, NOT_FOUND, OK, CREATED, VALIDATION_ERROR, NO_CONTENT, UNAUTHORIZED, FORBIDDEN
 
 
 router = APIRouter(prefix="/rollouts", tags=["Rollouts"])
@@ -31,7 +31,9 @@ def get_service(db: AsyncSession = Depends(get_db)):
         **CREATED,
         **VALIDATION_ERROR,
         **CONFLICT,
-        **NOT_FOUND
+        **NOT_FOUND,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def create_rollout(
@@ -55,10 +57,13 @@ async def create_rollout(
 @router.put(
     "/{rollout_id}",
     response_model=RolloutCreated,
+    dependencies=[RequireWrite],
     responses={
         **OK,
         **VALIDATION_ERROR,
-        **NOT_FOUND
+        **NOT_FOUND,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def update_rollout(
@@ -73,8 +78,11 @@ async def update_rollout(
 @router.get(
     "",
     response_model=list[RolloutOut],
+    dependencies=[RequireRead],
     responses={
-        **OK
+        **OK,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def get_rollouts(service: RolloutService = Depends(get_service)) -> list[RolloutOut]:
@@ -85,9 +93,12 @@ async def get_rollouts(service: RolloutService = Depends(get_service)) -> list[R
 @router.get(
     "/{rollout_id}",
     response_model=RolloutOut,
+    dependencies=[RequireRead],
     responses={
         **OK,
-        **NOT_FOUND
+        **NOT_FOUND,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def get_rollout(
@@ -101,9 +112,12 @@ async def get_rollout(
 @router.delete(
     "/{rollout_id}",
     status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[RequireWrite],
     responses={
         **NO_CONTENT,
-        **NOT_FOUND
+        **NOT_FOUND,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def delete_rollout(
@@ -117,10 +131,13 @@ async def delete_rollout(
 @router.post(
     "/{rollout_id}/start",
     response_model=RolloutOut,
+    dependencies=[RequireWrite],
     responses={
         **OK,
         **CONFLICT,
-        **NOT_FOUND
+        **NOT_FOUND,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def start_rollout(
@@ -142,10 +159,13 @@ async def start_rollout(
 @router.post(
     "/{rollout_id}/pause",
     response_model=RolloutOut,
+    dependencies=[RequireWrite],
     responses={
         **OK,
         **NOT_FOUND,
-        **CONFLICT
+        **CONFLICT,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def pause_rollout(rollout_id: int, service: RolloutService = Depends(get_service)) -> RolloutOut:
@@ -159,10 +179,13 @@ async def pause_rollout(rollout_id: int, service: RolloutService = Depends(get_s
 @router.post(
     "/{rollout_id}/resume",
     response_model=RolloutOut,
+    dependencies=[RequireWrite],
     responses={
         **OK,
         **NOT_FOUND,
-        **CONFLICT
+        **CONFLICT,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def resume_rollout(
@@ -186,10 +209,13 @@ async def resume_rollout(
 @router.post(
     "/{rollout_id}/trigger_next_group",
     response_model=RolloutOut,
+    dependencies=[RequireWrite],
     responses={
         **OK,
         **NOT_FOUND,
-        **CONFLICT
+        **CONFLICT,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def trigger_next_group(
@@ -213,9 +239,12 @@ async def trigger_next_group(
 @router.get(
     "/{rollout_id}/rollout_groups",
     response_model=list[RolloutGroupOut],
+    dependencies=[RequireRead],
     responses={
         **OK,
-        **NOT_FOUND
+        **NOT_FOUND,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def get_rollout_groups_by_rollout_id(
@@ -231,9 +260,12 @@ async def get_rollout_groups_by_rollout_id(
 @router.get(
     "/{rollout_id}/rollout_groups/{group_id}/targets",
     response_model=list[TargetCreated],
+    dependencies=[RequireRead],
     responses={
         **OK,
-        **NOT_FOUND
+        **NOT_FOUND,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def get_targets_form_rollout_group(

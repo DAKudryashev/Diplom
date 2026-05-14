@@ -14,9 +14,9 @@ from app.schemas.distribution_types import (
 from app.services.distribution_type_service import DistributionTypeService
 
 from app.models.user import UserORM
-from app.core.security import require_role
+from app.core.security import require_role, RequireWrite, RequireRead
 
-from app.api.responses import CREATED, OK, VALIDATION_ERROR, NOT_FOUND, NO_CONTENT
+from app.api.responses import CREATED, OK, VALIDATION_ERROR, NOT_FOUND, NO_CONTENT, UNAUTHORIZED, FORBIDDEN
 
 
 router = APIRouter(
@@ -36,7 +36,9 @@ def get_service(
     responses={
         **CREATED,
         status.HTTP_409_CONFLICT: {"description": "Distribution Type name already exists"},
-        **VALIDATION_ERROR
+        **VALIDATION_ERROR,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def create_distribution_type(
@@ -52,11 +54,14 @@ async def create_distribution_type(
     "/{distribution_type_id}",
     response_model=DistributionTypeOut,
     status_code=status.HTTP_200_OK,
+    dependencies=[RequireWrite],
     responses={
         **OK,
         **NOT_FOUND,
         status.HTTP_409_CONFLICT: {"description": "Distribution Type name already exists"},
-        **VALIDATION_ERROR
+        **VALIDATION_ERROR,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def update_distribution_type(
@@ -74,8 +79,11 @@ async def update_distribution_type(
 @router.get(
     "",
     response_model=list[DistributionTypeOut],
+    dependencies=[RequireRead],
     responses={
-        **OK
+        **OK,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def get_distribution_types(
@@ -88,9 +96,12 @@ async def get_distribution_types(
 @router.get(
     "/{distribution_type_id}",
     response_model=DistributionTypeOut,
+    dependencies=[RequireRead],
     responses={
         **OK,
-        **NOT_FOUND
+        **NOT_FOUND,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def get_distribution_type_by_id(
@@ -104,6 +115,7 @@ async def get_distribution_type_by_id(
 @router.delete(
     "/{distribution_type_id}",
     status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[RequireWrite],
     responses={
         **NO_CONTENT,
         **NOT_FOUND,
@@ -112,7 +124,9 @@ async def get_distribution_type_by_id(
                 "Cannot delete locked Distribution Type "
                 "or Distribution Type in use"
             )
-        }
+        },
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def delete_distribution_type(
@@ -126,6 +140,7 @@ async def delete_distribution_type(
 @router.delete(
     "/{distribution_type_id}/locked",
     status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[RequireWrite],
     responses={
         **NO_CONTENT,
         **NOT_FOUND,
@@ -134,7 +149,9 @@ async def delete_distribution_type(
                 "Distribution Type already unlocked "
                 "or linked Distributions are still locked"
             )
-        }
+        },
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def unlock_distribution_type(
@@ -148,11 +165,14 @@ async def unlock_distribution_type(
 @router.post(
     "/{distribution_type_id}/software_module_types",
     status_code=status.HTTP_200_OK,
+    dependencies=[RequireWrite],
     responses={
         **OK,
         **NOT_FOUND,
         status.HTTP_409_CONFLICT: {"description": "Some Software Module Types not found"},
-        **VALIDATION_ERROR
+        **VALIDATION_ERROR,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def add_link_software_module_types(
@@ -170,9 +190,12 @@ async def add_link_software_module_types(
 @router.get(
     "/{distribution_type_id}/software_module_types",
     response_model=list[SoftwareTypeWithMandatoryOut],
+    dependencies=[RequireRead],
     responses={
         **OK,
-        **NOT_FOUND
+        **NOT_FOUND,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def get_linked_software_types(
@@ -186,9 +209,12 @@ async def get_linked_software_types(
 @router.get(
     "/{distribution_type_id}/software_module_types/{software_type_id}",
     response_model=SoftwareTypeWithMandatoryOut,
+    dependencies=[RequireRead],
     responses={
         **OK,
-        **NOT_FOUND
+        **NOT_FOUND,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def get_linked_software_type(
@@ -206,9 +232,12 @@ async def get_linked_software_type(
 @router.delete(
     "/{distribution_type_id}/software_module_types/{software_type_id}",
     status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[RequireWrite],
     responses={
         **OK,
-        **NOT_FOUND
+        **NOT_FOUND,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def delete_linked_software_type(

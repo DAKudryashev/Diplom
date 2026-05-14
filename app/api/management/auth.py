@@ -13,9 +13,21 @@ from app.core.config import settings
 
 from app.schemas.users import UserLogin, TokenResponse, RefreshRequest
 
+from app.api.responses import OK, UNAUTHORIZED, NOT_FOUND, VALIDATION_ERROR, INTERNAL_ERROR
+
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
-@router.post("/login", response_model=TokenResponse)
+
+@router.post(
+    "/login",
+    response_model=TokenResponse,
+    responses={
+        **OK,
+        **UNAUTHORIZED,
+        **VALIDATION_ERROR,
+        **INTERNAL_ERROR
+    }
+)
 async def login(payload: UserLogin, db: AsyncSession = Depends(get_db)):
     stmt = select(UserORM).where(UserORM.username == payload.username)
     user = (await db.execute(stmt)).scalar_one_or_none()
@@ -23,7 +35,7 @@ async def login(payload: UserLogin, db: AsyncSession = Depends(get_db)):
         raise HTTPException(status_code=401, detail="Invalid credentials")
 
     access_token = create_access_token(data={"sub": str(user.id), "role": user.role.value})
-    refresh_token = create_refresh_token()
+    rfrsh_token = create_refresh_token()
     expires_at = datetime.now(timezone.utc) + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
 
     # Отзываем все предыдущие refresh токены пользователя
@@ -35,17 +47,26 @@ async def login(payload: UserLogin, db: AsyncSession = Depends(get_db)):
 
     db_refresh = UserRefreshTokenORM(
         user_id=user.id,
-        token=refresh_token,
+        token=rfrsh_token,
         expires_at=expires_at,
         revoked=False
     )
     db.add(db_refresh)
     await db.commit()
 
-    return TokenResponse(access_token=access_token, refresh_token=refresh_token)
+    return TokenResponse(access_token=access_token, refresh_token=rfrsh_token)
 
 
-@router.post("/refresh", response_model=TokenResponse)
+@router.post(
+    "/refresh",
+    response_model=TokenResponse,
+    responses={
+        **OK,
+        **UNAUTHORIZED,
+        **VALIDATION_ERROR,
+        **INTERNAL_ERROR
+    }
+)
 async def refresh_token(payload: RefreshRequest, db: AsyncSession = Depends(get_db)):
     stmt = select(UserRefreshTokenORM).where(
         UserRefreshTokenORM.token == payload.refresh_token,
@@ -65,7 +86,16 @@ async def refresh_token(payload: RefreshRequest, db: AsyncSession = Depends(get_
     return TokenResponse(access_token=new_access_token, refresh_token=payload.refresh_token)
 
 
-@router.post("/logout")
+@router.post(
+    "/logout",
+    responses={
+        **OK,
+        **NOT_FOUND,
+        **UNAUTHORIZED,
+        **VALIDATION_ERROR,
+        **INTERNAL_ERROR
+    }
+)
 async def logout(payload: RefreshRequest, db: AsyncSession = Depends(get_db)):
     result = await db.execute(
         update(UserRefreshTokenORM)

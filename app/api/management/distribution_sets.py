@@ -21,9 +21,9 @@ from app.schemas.distribution_types import DistributionTypeOut
 from app.schemas.software_modules import SoftwareModuleCreated
 
 from app.models.user import UserORM
-from app.core.security import require_role
+from app.core.security import require_role, RequireRead, RequireWrite
 
-from app.api.responses import CREATED, OK, VALIDATION_ERROR, NOT_FOUND, CONFLICT, NO_CONTENT
+from app.api.responses import CREATED, OK, VALIDATION_ERROR, NOT_FOUND, CONFLICT, NO_CONTENT, UNAUTHORIZED, FORBIDDEN
 
 
 router = APIRouter(prefix="/distribution_sets", tags=["Distribution Sets"])
@@ -43,7 +43,9 @@ def get_metadata_service(db: AsyncSession = Depends(get_db)) -> DistributionMeta
     status_code=status.HTTP_201_CREATED,
     responses={
         **CREATED,
-        **VALIDATION_ERROR
+        **VALIDATION_ERROR,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def create_distribution(
@@ -58,10 +60,13 @@ async def create_distribution(
 @router.put(
     "/{distribution_id}",
     response_model=DistributionSetOut,
+    dependencies=[RequireWrite],
     responses={
         **OK,
         **NOT_FOUND,
-        **VALIDATION_ERROR
+        **VALIDATION_ERROR,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def update_distribution_set(
@@ -76,8 +81,11 @@ async def update_distribution_set(
 @router.get(
     "",
     response_model=list[DistributionSetOut],
+    dependencies=[RequireRead],
     responses={
-        **OK
+        **OK,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def get_distributions(
@@ -90,9 +98,12 @@ async def get_distributions(
 @router.get(
     "/{distribution_id}",
     response_model=DistributionSetOut,
+    dependencies=[RequireRead],
     responses={
         **OK,
-        **NOT_FOUND
+        **NOT_FOUND,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def get_distribution_by_id(
@@ -106,10 +117,13 @@ async def get_distribution_by_id(
 @router.delete(
     "/{distribution_id}",
     status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[RequireWrite],
     responses={
         **NO_CONTENT,
         **NOT_FOUND,
-        status.HTTP_409_CONFLICT: {"description": "Distribution Set locked"}
+        status.HTTP_409_CONFLICT: {"description": "Distribution Set locked"},
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def delete_distribution_set(
@@ -123,10 +137,13 @@ async def delete_distribution_set(
 @router.delete(
     "/{distribution_id}/locked",
     status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[RequireWrite],
     responses={
         **NO_CONTENT,
         **NOT_FOUND,
-        **CONFLICT
+        **CONFLICT,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def unlock_distribution_set(
@@ -142,11 +159,14 @@ async def unlock_distribution_set(
 @router.put(
     "/{distribution_id}/distribution_type",
     response_model=DistributionSetOut,
+    dependencies=[RequireWrite],
     responses={
         **OK,
         **NOT_FOUND,
         **CONFLICT,
-        **VALIDATION_ERROR
+        **VALIDATION_ERROR,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def assign_distribution_set_type(
@@ -161,10 +181,13 @@ async def assign_distribution_set_type(
 @router.get(
     "/{distribution_id}/distribution_type",
     response_model=DistributionTypeOut,
+    dependencies=[RequireRead],
     responses={
         **OK,
         **NOT_FOUND,
-        status.HTTP_409_CONFLICT: {"description": "Distribution Set has no assigned type"}
+        status.HTTP_409_CONFLICT: {"description": "Distribution Set has no assigned type"},
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def get_assigned_distribution_type(
@@ -178,10 +201,13 @@ async def get_assigned_distribution_type(
 @router.delete(
     "/{distribution_id}/distribution_type",
     status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[RequireWrite],
     responses={
         **NO_CONTENT,
         **NOT_FOUND,
-        **CONFLICT
+        **CONFLICT,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def unassign_distribution_set_type(
@@ -197,11 +223,14 @@ async def unassign_distribution_set_type(
 @router.put(
     "/{distribution_id}/assigned_software_modules",
     response_model=DistributionSetOut,
+    dependencies=[RequireWrite],
     responses={
         **OK,
         **NOT_FOUND,
         **CONFLICT,
-        **VALIDATION_ERROR
+        **VALIDATION_ERROR,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def assign_software_to_distribution_set(
@@ -216,9 +245,12 @@ async def assign_software_to_distribution_set(
 @router.get(
     "/{distribution_id}/assigned_software_modules",
     response_model=list[SoftwareModuleCreated],
+    dependencies=[RequireRead],
     responses={
         **OK,
-        **NOT_FOUND
+        **NOT_FOUND,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def get_assigned_software_modules(
@@ -232,10 +264,13 @@ async def get_assigned_software_modules(
 @router.delete(
     "/{distribution_id}/assigned_software_modules/{software_id}",
     status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[RequireWrite],
     responses={
         **NO_CONTENT,
         **NOT_FOUND,
-        **CONFLICT
+        **CONFLICT,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def unassign_software_from_distribution_set(
@@ -253,12 +288,15 @@ async def unassign_software_from_distribution_set(
     "/{distribution_id}/metadata",
     response_model=list[DistributionMetadataOut],
     status_code=status.HTTP_201_CREATED,
+    dependencies=[RequireWrite],
     responses={
         **CREATED,
         status.HTTP_400_BAD_REQUEST: {"description": "Duplicate keys in request"},
         **VALIDATION_ERROR,
         **NOT_FOUND,
         status.HTTP_409_CONFLICT: {"description": "Metadata keys already exist"},
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def create_list_of_target_metadata(
@@ -273,9 +311,12 @@ async def create_list_of_target_metadata(
 @router.get(
     "/{distribution_id}/metadata",
     response_model=list[DistributionMetadataOut],
+    dependencies=[RequireRead],
     responses={
         **OK,
-        **NOT_FOUND
+        **NOT_FOUND,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def get_targets_metadata(
@@ -289,10 +330,13 @@ async def get_targets_metadata(
 @router.put(
     "/{distribution_id}/metadata/{metadata_key}",
     response_model=DistributionMetadataOut,
+    dependencies=[RequireWrite],
     responses={
         **OK,
         **NOT_FOUND,
-        **VALIDATION_ERROR
+        **VALIDATION_ERROR,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def update_metadata(
@@ -312,9 +356,12 @@ async def update_metadata(
 @router.get(
     "/{distribution_id}/metadata/{metadata_key}",
     response_model=DistributionMetadataOut,
+    dependencies=[RequireRead],
     responses={
         **OK,
-        **NOT_FOUND
+        **NOT_FOUND,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def get_single_metadata(
@@ -332,9 +379,12 @@ async def get_single_metadata(
 @router.delete(
     "/{distribution_id}/metadata/{metadata_key}",
     status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[RequireWrite],
     responses={
         **NO_CONTENT,
-        **NOT_FOUND
+        **NOT_FOUND,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def delete_targets_metadata(

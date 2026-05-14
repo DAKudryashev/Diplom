@@ -18,9 +18,9 @@ from app.services.target_metadata_service import TargetMetadataService
 from app.tasks.rollout_tasks import enqueue_next_group_by_group_id
 
 from app.models.user import UserORM
-from app.core.security import require_role
+from app.core.security import require_role, RequireWrite, RequireRead
 
-from app.api.responses import CREATED, OK, VALIDATION_ERROR, NOT_FOUND, CONFLICT, NO_CONTENT
+from app.api.responses import CREATED, OK, VALIDATION_ERROR, NOT_FOUND, CONFLICT, NO_CONTENT, UNAUTHORIZED, FORBIDDEN
 
 
 router = APIRouter(tags=['Targets'], prefix='/targets')
@@ -43,7 +43,9 @@ def get_metadata_service(db: AsyncSession = Depends(get_db)) -> TargetMetadataSe
     responses={
         **CREATED,
         status.HTTP_409_CONFLICT: {"description": "controller_id already exists"},
-        **VALIDATION_ERROR
+        **VALIDATION_ERROR,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def create_target(
@@ -58,11 +60,14 @@ async def create_target(
 @router.put(
     '/{controller_id}',
     response_model=TargetCreated,
+    dependencies=[RequireWrite],
     responses={
         **OK,
         **NOT_FOUND,
         status.HTTP_409_CONFLICT: {"description": "Target with such controller_id already exists"},
-        **VALIDATION_ERROR
+        **VALIDATION_ERROR,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def update_target(controller_id: str,
@@ -76,8 +81,11 @@ async def update_target(controller_id: str,
 @router.get(
     '',
     response_model=list[TargetCreated],
+    dependencies=[RequireRead],
     responses={
-        **OK
+        **OK,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def get_targets(service: TargetService = Depends(get_service)) -> list[TargetCreated]:
@@ -91,9 +99,12 @@ async def get_targets(service: TargetService = Depends(get_service)) -> list[Tar
 @router.get(
     '/{controller_id}',
     response_model=TargetCreated,
+    dependencies=[RequireRead],
     responses={
         **OK,
-        **NOT_FOUND
+        **NOT_FOUND,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def get_target_by_id(controller_id: str, service: TargetService = Depends(get_service)) -> TargetCreated:
@@ -104,9 +115,12 @@ async def get_target_by_id(controller_id: str, service: TargetService = Depends(
 @router.delete(
     '/{controller_id}',
     status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[RequireWrite],
     responses={
         **NO_CONTENT,
-        **NOT_FOUND
+        **NOT_FOUND,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def delete_target(
@@ -130,11 +144,14 @@ async def delete_target(
 @router.put(
     '/{controller_id}/target_type',
     response_model=TargetCreated,
+    dependencies=[RequireWrite],
     responses={
         **OK,
         **NOT_FOUND,
         **CONFLICT,
-        **VALIDATION_ERROR
+        **VALIDATION_ERROR,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def assign_target_type(controller_id: str,
@@ -148,10 +165,13 @@ async def assign_target_type(controller_id: str,
 @router.get(
     '/{controller_id}/target_type',
     response_model=TargetTypeOut,
+    dependencies=[RequireRead],
     responses={
         **OK,
         **NOT_FOUND,
-        status.HTTP_409_CONFLICT: {"description": "Target does not have assigned Target Type"}
+        status.HTTP_409_CONFLICT: {"description": "Target does not have assigned Target Type"},
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def get_assigned_target_type(controller_id: str, service: TargetService = Depends(get_service)) -> TargetTypeOut:
@@ -162,10 +182,13 @@ async def get_assigned_target_type(controller_id: str, service: TargetService = 
 @router.delete(
     '/{controller_id}/target_type',
     status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[RequireWrite],
     responses={
         **NO_CONTENT,
         **NOT_FOUND,
-        **CONFLICT
+        **CONFLICT,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def unassign_target_type(controller_id: str, service: TargetService = Depends(get_service)):
@@ -178,11 +201,14 @@ async def unassign_target_type(controller_id: str, service: TargetService = Depe
 @router.put(
     '/{controller_id}/assigned_distribution_set',
     response_model=TargetCreated,
+    dependencies=[RequireWrite],
     responses={
         **OK,
         **NOT_FOUND,
         **CONFLICT,
-        **VALIDATION_ERROR
+        **VALIDATION_ERROR,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def assign_ds_to_target(
@@ -202,9 +228,12 @@ async def assign_ds_to_target(
 @router.get(
     '/{controller_id}/assigned_distribution_set',
     response_model=DistributionSetOut,
+    dependencies=[RequireRead],
     responses={
         **OK,
-        **NOT_FOUND
+        **NOT_FOUND,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def get_assigned_distribution_set(controller_id: str,
@@ -217,9 +246,12 @@ async def get_assigned_distribution_set(controller_id: str,
 @router.delete(
     '/{controller_id}/assigned_distribution_set',
     status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[RequireWrite],
     responses={
         **NO_CONTENT,
-        **NOT_FOUND
+        **NOT_FOUND,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def unassign_ds_from_target(
@@ -238,9 +270,12 @@ async def unassign_ds_from_target(
 @router.get(
     '/{controller_id}/auto_confirm',
     response_model=AutoconfirmStatus,
+    dependencies=[RequireRead],
     responses={
         **OK,
-        **NOT_FOUND
+        **NOT_FOUND,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def get_auto_confirm(controller_id: str, service: TargetService = Depends(get_service)) -> AutoconfirmStatus:
@@ -251,10 +286,13 @@ async def get_auto_confirm(controller_id: str, service: TargetService = Depends(
 @router.patch(
     '/{controller_id}/auto_confirm',
     status_code=status.HTTP_200_OK,
+    dependencies=[RequireWrite],
     responses={
         **OK,
         **NOT_FOUND,
-        **VALIDATION_ERROR
+        **VALIDATION_ERROR,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def change_auto_confirm(controller_id: str,
@@ -270,9 +308,12 @@ async def change_auto_confirm(controller_id: str,
 @router.get(
     '/{controller_id}/actions',
     response_model=list[ActionOut],
+    dependencies=[RequireRead],
     responses={
         **OK,
-        **NOT_FOUND
+        **NOT_FOUND,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def get_targets_actions(controller_id: str, service: TargetService = Depends(get_service)) -> list[ActionOut]:
@@ -283,9 +324,12 @@ async def get_targets_actions(controller_id: str, service: TargetService = Depen
 @router.get(
     '/{controller_id}/actions/{action_id}/status',
     response_model=ActionStatusOut,
+    dependencies=[RequireRead],
     responses={
         **OK,
-        **NOT_FOUND
+        **NOT_FOUND,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def get_targets_action_status(controller_id: str,
@@ -302,12 +346,15 @@ async def get_targets_action_status(controller_id: str,
     '/{controller_id}/metadata',
     response_model=list[TargetMetadataOut],
     status_code=status.HTTP_201_CREATED,
+    dependencies=[RequireWrite],
     responses={
         **CREATED,
         status.HTTP_400_BAD_REQUEST: {"description": "Duplicate keys in request"},
         **NOT_FOUND,
         status.HTTP_409_CONFLICT: {"description": "Metadata keys already exist"},
-        **VALIDATION_ERROR
+        **VALIDATION_ERROR,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def create_list_of_target_metadata(
@@ -322,9 +369,12 @@ async def create_list_of_target_metadata(
 @router.get(
     '/{controller_id}/metadata',
     response_model=list[TargetMetadataOut],
+    dependencies=[RequireRead],
     responses={
         **OK,
-        **NOT_FOUND
+        **NOT_FOUND,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def get_targets_metadata(controller_id: str,
@@ -337,10 +387,13 @@ async def get_targets_metadata(controller_id: str,
 @router.put(
     '/{controller_id}/metadata/{metadata_key}',
     response_model=TargetMetadataOut,
+    dependencies=[RequireWrite],
     responses={
         **OK,
         **NOT_FOUND,
-        **VALIDATION_ERROR
+        **VALIDATION_ERROR,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def update_metadata(
@@ -356,9 +409,12 @@ async def update_metadata(
 @router.get(
     '/{controller_id}/metadata/{metadata_key}',
     response_model=TargetMetadataOut,
+    dependencies=[RequireRead],
     responses={
         **OK,
-        **NOT_FOUND
+        **NOT_FOUND,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def get_single_metadata(controller_id: str,
@@ -372,9 +428,12 @@ async def get_single_metadata(controller_id: str,
 @router.delete(
     '/{controller_id}/metadata/{metadata_key}',
     status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[RequireWrite],
     responses={
         **NO_CONTENT,
         **NOT_FOUND,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def delete_targets_metadata(
@@ -389,9 +448,12 @@ async def delete_targets_metadata(
 @router.post(
     "/{controller_id}/regenerate_token",
     response_model=TargetCreated,
+    dependencies=[RequireWrite],
     responses={
         **OK,
-        **NOT_FOUND
+        **NOT_FOUND,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def regenerate_target_token(

@@ -12,9 +12,9 @@ from app.schemas.software_types import (
 from app.services.software_type_service import SoftwareTypeService
 
 from app.models.user import UserORM
-from app.core.security import require_role
+from app.core.security import require_role, RequireWrite, RequireRead
 
-from app.api.responses import CREATED, OK, VALIDATION_ERROR, NOT_FOUND, NO_CONTENT
+from app.api.responses import CREATED, OK, VALIDATION_ERROR, NOT_FOUND, NO_CONTENT, UNAUTHORIZED, FORBIDDEN
 
 
 router = APIRouter(
@@ -36,7 +36,9 @@ def get_service(
     responses={
         **CREATED,
         status.HTTP_409_CONFLICT: {"description": "Software Type name already exists"},
-        **VALIDATION_ERROR
+        **VALIDATION_ERROR,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def create_software_type(
@@ -52,11 +54,14 @@ async def create_software_type(
     '/{software_type_id}',
     response_model=SoftwareTypeOut,
     status_code=status.HTTP_200_OK,
+    dependencies=[RequireWrite],
     responses={
         **OK,
         **NOT_FOUND,
         status.HTTP_409_CONFLICT: {"description": "Software Type name already exists"},
-        **VALIDATION_ERROR
+        **VALIDATION_ERROR,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def update_software_type(
@@ -71,8 +76,11 @@ async def update_software_type(
 @router.get(
     '',
     response_model=list[SoftwareTypeOut],
+    dependencies=[RequireRead],
     responses={
-        **OK
+        **OK,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def get_software_types(
@@ -85,9 +93,12 @@ async def get_software_types(
 @router.get(
     '/{software_type_id}',
     response_model=SoftwareTypeOut,
+    dependencies=[RequireRead],
     responses={
         **OK,
-        **NOT_FOUND
+        **NOT_FOUND,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def get_software_type_by_id(
@@ -101,10 +112,13 @@ async def get_software_type_by_id(
 @router.delete(
     '/{software_type_id}',
     status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[RequireWrite],
     responses={
         **NO_CONTENT,
         **NOT_FOUND,
-        status.HTTP_409_CONFLICT: {"description": "Cannot delete Software Type in use"}
+        status.HTTP_409_CONFLICT: {"description": "Cannot delete Software Type in use"},
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def delete_software_type(

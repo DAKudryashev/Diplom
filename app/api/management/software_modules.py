@@ -16,9 +16,9 @@ from app.schemas.software_types import SoftwareTypeOut
 from app.services.software_module_service import SoftwareModuleService
 
 from app.models.user import UserORM
-from app.core.security import require_role
+from app.core.security import require_role, RequireWrite, RequireRead
 
-from app.api.responses import CREATED, OK, VALIDATION_ERROR, NOT_FOUND, CONFLICT, NO_CONTENT
+from app.api.responses import CREATED, OK, VALIDATION_ERROR, NOT_FOUND, CONFLICT, NO_CONTENT, UNAUTHORIZED, FORBIDDEN
 
 
 router = APIRouter(tags=["Software Modules & Artifacts"], prefix="/software_modules")
@@ -34,7 +34,9 @@ def get_service(db: AsyncSession = Depends(get_db)) -> SoftwareModuleService:
     status_code=status.HTTP_201_CREATED,
     responses={
         **CREATED,
-        **VALIDATION_ERROR
+        **VALIDATION_ERROR,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def create_software_module(
@@ -50,10 +52,13 @@ async def create_software_module(
     "/{software_id}",
     response_model=SoftwareModuleOut,
     status_code=status.HTTP_200_OK,
+    dependencies=[RequireWrite],
     responses={
         **OK,
         **NOT_FOUND,
-        **VALIDATION_ERROR
+        **VALIDATION_ERROR,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def update_software_module(
@@ -68,8 +73,11 @@ async def update_software_module(
 @router.get(
     "",
     response_model=list[SoftwareModuleOut],
+    dependencies=[RequireRead],
     responses={
-        **OK
+        **OK,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def get_software_modules(
@@ -82,9 +90,12 @@ async def get_software_modules(
 @router.get(
     "/{software_id}",
     response_model=SoftwareModuleOut,
+    dependencies=[RequireRead],
     responses={
         **OK,
-        **NOT_FOUND
+        **NOT_FOUND,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def get_software_module_by_id(
@@ -98,10 +109,13 @@ async def get_software_module_by_id(
 @router.delete(
     "/{software_id}/locked",
     status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[RequireWrite],
     responses={
         **NO_CONTENT,
         **NOT_FOUND,
-        **CONFLICT
+        **CONFLICT,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def unlock_software_module(
@@ -118,10 +132,13 @@ async def unlock_software_module(
 @router.delete(
     "/{software_id}",
     status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[RequireWrite],
     responses={
         **NO_CONTENT,
         **NOT_FOUND,
-        **CONFLICT
+        **CONFLICT,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def delete_software_module(
@@ -140,7 +157,9 @@ async def delete_software_module(
         **CREATED,
         **NOT_FOUND,
         status.HTTP_409_CONFLICT: {"description": "Cannot add artifact to locked software module"},
-        status.HTTP_500_INTERNAL_SERVER_ERROR: {"description": "Upload failed"}
+        status.HTTP_500_INTERNAL_SERVER_ERROR: {"description": "Upload failed"},
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def upload_artifact(
@@ -161,9 +180,12 @@ async def upload_artifact(
 @router.get(
     "/{software_id}/artifacts",
     response_model=list[ArtifactOut],
+    dependencies=[RequireRead],
     responses={
         **OK,
-        **NOT_FOUND
+        **NOT_FOUND,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def get_artifacts_metadata(
@@ -179,9 +201,12 @@ async def get_artifacts_metadata(
 @router.get(
     "/{software_id}/artifacts/{artifact_id}",
     response_model=ArtifactOut,
+    dependencies=[RequireRead],
     responses={
         **OK,
-        **NOT_FOUND
+        **NOT_FOUND,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def get_artifact_metadata_by_id(
@@ -198,10 +223,13 @@ async def get_artifact_metadata_by_id(
 @router.delete(
     "/{software_id}/artifacts/{artifact_id}",
     status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[RequireWrite],
     responses={
         **NO_CONTENT,
         **NOT_FOUND,
         status.HTTP_409_CONFLICT: {"description": "Cannot delete artifact from locked software module"},
+        **UNAUTHORIZED,
+        **FORBIDDEN
     },
 )
 async def delete_artifact_by_id(
@@ -217,11 +245,14 @@ async def delete_artifact_by_id(
     "/{software_id}/software_type",
     response_model=SoftwareModuleOut,
     status_code=status.HTTP_200_OK,
+    dependencies=[RequireWrite],
     responses={
         **OK,
         **NOT_FOUND,
         **CONFLICT,
-        **VALIDATION_ERROR
+        **VALIDATION_ERROR,
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def assign_software_module_type(
@@ -236,10 +267,13 @@ async def assign_software_module_type(
 @router.get(
     "/{software_id}/software_type",
     response_model=SoftwareTypeOut,
+    dependencies=[RequireRead],
     responses={
         **OK,
         **NOT_FOUND,
-        status.HTTP_409_CONFLICT: {"description": "Software Module does not have assigned Software Type"}
+        status.HTTP_409_CONFLICT: {"description": "Software Module does not have assigned Software Type"},
+        **UNAUTHORIZED,
+        **FORBIDDEN
     }
 )
 async def get_assigned_software_type(
@@ -253,11 +287,14 @@ async def get_assigned_software_type(
 @router.delete(
     "/{software_id}/software_type",
     status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[RequireWrite],
     responses={
         **NO_CONTENT,
         **NOT_FOUND,
         status.HTTP_409_CONFLICT: {"description": "Software Module does not have assigned software Type"},
-    },
+        **UNAUTHORIZED,
+        **FORBIDDEN
+    }
 )
 async def unassign_software_type(
     software_id: int,
