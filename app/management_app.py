@@ -1,4 +1,5 @@
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.management import (targets,target_types, distribution_sets, distribution_types,
                                 artifacts, software_modules, actions, software_types, rollouts, auth)
@@ -12,6 +13,17 @@ management_app = FastAPI(
     redoc_url="/redoc",
     openapi_url="/openapi.json",
     openapi_tags=management_tags
+)
+
+management_app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 management_app.include_router(targets.router)
