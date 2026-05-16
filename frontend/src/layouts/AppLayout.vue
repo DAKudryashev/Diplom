@@ -8,10 +8,10 @@ const route = useRoute()
 const router = useRouter()
 
 const menuOptions = [
-  { label: 'Targets', key: 'targets' },
-  { label: 'Software Modules', key: 'software-modules' },
-  { label: 'Distribution Sets', key: 'distribution-sets' },
-  { label: 'Rollouts', key: 'rollouts' },
+  { label: 'Устройства', key: 'targets' },
+  { label: 'Наборы распространения', key: 'distribution-sets' },
+  { label: 'Программные модули', key: 'software-modules' },
+  { label: 'Развертывания', key: 'rollouts' },
 ]
 
 const activeKey = computed(() => route.name)
@@ -29,7 +29,7 @@ async function onLogout() {
 <template>
   <n-layout has-sider class="app-shell">
     <n-layout-sider bordered width="220" content-style="padding: 12px 0;">
-      <div class="brand">OTA Management</div>
+      <div class="brand">OTA Сервер</div>
       <n-menu
         :value="activeKey"
         :options="menuOptions"

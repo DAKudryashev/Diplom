@@ -14,7 +14,6 @@ import {
   NInput,
   NSelect,
   useMessage,
-  useDialog,
 } from 'naive-ui'
 import {
   fetchTargets,
@@ -25,9 +24,9 @@ import {
 } from '../api/targets'
 import { fetchDistributionSets } from '../api/distributionSets'
 import { getErrorMessage } from '../api/client'
+import { formatValue } from '../utils/format'
 
 const message = useMessage()
-const dialog = useDialog()
 
 const loading = ref(false)
 const targets = ref([])
@@ -45,6 +44,10 @@ const assignOpen = ref(false)
 const assignLoading = ref(false)
 const distributionSets = ref([])
 const assignDistributionId = ref(null)
+
+const deleteOpen = ref(false)
+const deleteLoading = ref(false)
+const deleteControllerId = ref(null)
 
 const columns = [
   {
@@ -82,12 +85,6 @@ function statusTagType(status) {
     unknown: 'default',
   }
   return map[status] || 'default'
-}
-
-function formatValue(value) {
-  if (value === null || value === undefined || value === '') return '—'
-  if (typeof value === 'boolean') return value ? 'yes' : 'no'
-  return String(value)
 }
 
 const detailItems = computed(() => {
@@ -196,22 +193,25 @@ function confirmDelete() {
     return
   }
 
-  dialog.warning({
-    title: 'Удалить target?',
-    content: `Controller ID: ${selectedControllerId.value}`,
-    positiveText: 'Удалить',
-    negativeText: 'Отмена',
-    onPositiveClick: async () => {
-      try {
-        await deleteTarget(selectedControllerId.value, true)
-        message.success('Target удалён')
-        checkedRowKeys.value = []
-        await loadTargets()
-      } catch (error) {
-        message.error(getErrorMessage(error, 'Не удалось удалить'))
-      }
-    },
-  })
+  deleteControllerId.value = selectedControllerId.value
+  deleteOpen.value = true
+}
+
+async function submitDelete() {
+  if (!deleteControllerId.value) return
+
+  deleteLoading.value = true
+  try {
+    await deleteTarget(deleteControllerId.value, true)
+    message.success('Target удалён')
+    checkedRowKeys.value = []
+    deleteOpen.value = false
+    await loadTargets()
+  } catch (error) {
+    message.error(getErrorMessage(error, 'Не удалось удалить'))
+  } finally {
+    deleteLoading.value = false
+  }
 }
 
 async function openAssign() {
@@ -259,8 +259,14 @@ onMounted(loadTargets)
   <div>
     <n-space style="margin-bottom: 16px;">
       <n-button type="primary" @click="openCreate">Добавить</n-button>
-      <n-button :disabled="!selectedControllerId" @click="confirmDelete">Удалить</n-button>
-      <n-button :disabled="!selectedControllerId" @click="openAssign">Назначить DS</n-button>
+      <n-button
+        :disabled="!selectedControllerId || deleteLoading"
+        :loading="deleteLoading"
+        @click="confirmDelete"
+      >
+        Удалить
+      </n-button>
+      <n-button :disabled="!selectedControllerId" @click="openAssign">Назначить набор</n-button>
       <n-button :loading="loading" @click="loadTargets">Обновить</n-button>
     </n-space>
 
@@ -328,6 +334,18 @@ onMounted(loadTargets)
           <n-button @click="assignOpen = false">Отмена</n-button>
           <n-button type="primary" :loading="assignLoading" @click="submitAssign">
             Назначить
+          </n-button>
+        </n-space>
+      </template>
+    </n-modal>
+
+    <n-modal v-model:show="deleteOpen" preset="card" title="Удалить target?" style="width: 420px;">
+      <p>Controller ID: {{ deleteControllerId }}</p>
+      <template #footer>
+        <n-space justify="end">
+          <n-button :disabled="deleteLoading" @click="deleteOpen = false">Отмена</n-button>
+          <n-button type="error" :loading="deleteLoading" @click="submitDelete">
+            Удалить
           </n-button>
         </n-space>
       </template>

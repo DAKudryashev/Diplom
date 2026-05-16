@@ -24,6 +24,7 @@ management_app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["Content-Disposition"],
 )
 
 management_app.include_router(targets.router)

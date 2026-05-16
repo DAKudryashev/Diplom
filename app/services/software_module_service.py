@@ -222,6 +222,8 @@ class SoftwareModuleService:
         for artifact in software.artifacts:
             try:
                 await storage.delete_file(artifact.storage_path)
+                if artifact.signature_path:
+                    await storage.delete_file(artifact.signature_path)
             except Exception as e:
                 # Логируем ошибку, не прерывая удаление остальных файлов
                 print(
@@ -371,6 +373,10 @@ class SoftwareModuleService:
         # Удаление из локального хранилища или S3
         storage = StorageFactory.get_storage()
         await storage.delete_file(artifact.storage_path)
+
+        # Удаляем подпись, если она существует
+        if artifact.signature_path:
+            await storage.delete_file(artifact.signature_path)
 
         # Удаление из БД
         await self.db.delete(artifact)

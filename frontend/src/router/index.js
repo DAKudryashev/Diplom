@@ -21,8 +21,7 @@ const routes = [
       {
         path: 'software-modules',
         name: 'software-modules',
-        component: () => import('../views/PlaceholderView.vue'),
-        props: { title: 'Software Modules' },
+        component: () => import('../views/SoftwareModulesView.vue'),
       },
       {
         path: 'distribution-sets',

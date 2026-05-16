@@ -42,7 +42,7 @@ async function onSubmit() {
 
 <template>
   <div class="login-page">
-    <n-card title="OTA Management" style="width: 400px; max-width: 100%;">
+    <n-card title="OTA Сервер" style="width: 400px; max-width: 100%;">
       <n-form @submit.prevent="onSubmit">
         <n-form-item label="Логин">
           <n-input v-model:value="username" autocomplete="username" />
@@ -57,7 +57,7 @@ async function onSubmit() {
           />
         </n-form-item>
         <n-space justify="end">
-          <n-button type="primary" :loading="loading" attr-type="submit" @click="onSubmit">
+          <n-button type="primary" :loading="loading" attr-type="submit">
             Войти
           </n-button>
         </n-space>
