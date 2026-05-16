@@ -2,7 +2,7 @@ from fastapi import APIRouter, status, Depends, BackgroundTasks
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.schemas.targets import (
-    TargetCreate, TargetCreated, AutoconfirmStatus, TargetAutoconfirm,
+    TargetCreate, TargetCreated, TargetOut, AutoconfirmStatus, TargetAutoconfirm,
     AssignedDSPut, TargetUpdate, AssignedTType,
     TargetMetadataCreate, TargetMetadataUpdate, TargetMetadataOut
 )
@@ -59,7 +59,7 @@ async def create_target(
 
 @router.put(
     '/{controller_id}',
-    response_model=TargetCreated,
+    response_model=TargetOut,
     dependencies=[RequireWrite],
     responses={
         **OK,
@@ -73,14 +73,14 @@ async def create_target(
 async def update_target(controller_id: str,
                         payload: TargetUpdate,
                         service: TargetService = Depends(get_service)
-                        ) -> TargetCreated:
+                        ) -> TargetOut:
     """Обновляет параметры Target."""
     return await service.update_target(controller_id, payload)
 
 
 @router.get(
     '',
-    response_model=list[TargetCreated],
+    response_model=list[TargetOut],
     dependencies=[RequireRead],
     responses={
         **OK,
@@ -88,7 +88,7 @@ async def update_target(controller_id: str,
         **FORBIDDEN
     }
 )
-async def get_targets(service: TargetService = Depends(get_service)) -> list[TargetCreated]:
+async def get_targets(service: TargetService = Depends(get_service)) -> list[TargetOut]:
     """
     Возвращает список всех целевых устройств в порядке создания
     (исключая мягко удаленные).
@@ -98,7 +98,7 @@ async def get_targets(service: TargetService = Depends(get_service)) -> list[Tar
 
 @router.get(
     '/{controller_id}',
-    response_model=TargetCreated,
+    response_model=TargetOut,
     dependencies=[RequireRead],
     responses={
         **OK,
@@ -107,7 +107,7 @@ async def get_targets(service: TargetService = Depends(get_service)) -> list[Tar
         **FORBIDDEN
     }
 )
-async def get_target_by_id(controller_id: str, service: TargetService = Depends(get_service)) -> TargetCreated:
+async def get_target_by_id(controller_id: str, service: TargetService = Depends(get_service)) -> TargetOut:
     """Возвращает девайс по controller_ID."""
     return await service.get_target_by_id(controller_id)
 
@@ -143,7 +143,7 @@ async def delete_target(
 
 @router.put(
     '/{controller_id}/target_type',
-    response_model=TargetCreated,
+    response_model=TargetOut,
     dependencies=[RequireWrite],
     responses={
         **OK,
@@ -157,7 +157,7 @@ async def delete_target(
 async def assign_target_type(controller_id: str,
                              payload: AssignedTType,
                              service: TargetService = Depends(get_service)
-                             ) -> TargetCreated:
+                             ) -> TargetOut:
     """Назначает тип устройства (Target Type) на конкретное устройство (Target)."""
     return await service.assign_target_type(controller_id, payload)
 
@@ -200,7 +200,7 @@ async def unassign_target_type(controller_id: str, service: TargetService = Depe
 
 @router.put(
     '/{controller_id}/assigned_distribution_set',
-    response_model=TargetCreated,
+    response_model=TargetOut,
     dependencies=[RequireWrite],
     responses={
         **OK,
@@ -216,7 +216,7 @@ async def assign_ds_to_target(
         payload: AssignedDSPut,
         background_tasks: BackgroundTasks,
         service: TargetService = Depends(get_service)
-) -> TargetCreated:
+) -> TargetOut:
     """Назначает Distribution Set на целевое устройство (Target).
     Distribution Set и все назначенные на него Software Modules блокируются."""
     target_out, group_ids = await service.assign_ds_to_target(controller_id, payload)

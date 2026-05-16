@@ -1,9 +1,8 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from enum import Enum
 from datetime import datetime
 import uuid
-
-from app.schemas.distribution_sets import DistributionSetOut
+import re
 
 
 class TargetUpdateStatus(str, Enum):
@@ -18,6 +17,16 @@ class TargetCreate(BaseModel):
     controller_id: str = Field(..., min_length=1, max_length=128)
     name: str = Field(..., min_length=1, max_length=256)
     description : str | None = Field(default=None, max_length=512)
+    security_token: str | None = Field(None, min_length=43, max_length=43)
+
+    @field_validator("security_token")
+    @classmethod
+    def validate_security_token(cls, v: str | None) -> str | None:
+        if v is None:
+            return v
+        if not re.fullmatch(r"^[A-Za-z0-9_-]+$", v):
+            raise ValueError("Token must contain only URL-safe base64 characters (A-Z, a-z, 0-9, -, _)")
+        return v
 
 
 class TargetUpdate(BaseModel):
@@ -26,7 +35,7 @@ class TargetUpdate(BaseModel):
     description: str | None = Field(default=None, max_length=512)
 
 
-class TargetCreated(BaseModel):
+class TargetOut(BaseModel):
     # Для внутреннего использования
     id: uuid.UUID
     # Для внешних API
@@ -36,7 +45,6 @@ class TargetCreated(BaseModel):
 
     description: str | None
     address: str | None = Field(default=None, max_length=256, description="Last seen IP address")
-    security_token_hash: str = Field(..., max_length=255, description="Auth token for devices")
 
     deleted: bool = False
     auto_confirm: bool = False
@@ -54,13 +62,12 @@ class TargetCreated(BaseModel):
     created_by: str
     updated_at: datetime | None = None
 
-
     class Config:
         from_attributes = True
 
 
-class TargetOut(TargetCreated):
-    pass
+class TargetCreated(TargetOut):
+    security_token: str | None = Field(None, max_length=255, description="Auth token for devices")
 
 
 class AutoconfirmStatus(BaseModel):

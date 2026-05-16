@@ -9,6 +9,7 @@ from app.models.action import ActionORM, ActionStatus, ActionType
 from app.schemas.targets import (
     TargetCreate,
     TargetCreated,
+    TargetOut,
     TargetUpdate,
     AssignedTType,
     AssignedDSPut,
@@ -19,7 +20,7 @@ from app.schemas.target_types import TargetTypeOut
 from app.schemas.distribution_sets import DistributionSetOut
 from app.schemas.actions import ActionOut, ActionStatusOut
 
-from app.core.security import generate_device_token
+from app.core.security import generate_device_token, hash_token
 
 from app.repositories.target import TargetRepository
 from app.repositories.action import ActionRepository
@@ -91,14 +92,19 @@ class TargetService:
         # Проверка: существует ли устройство с таким controller_id
         await self._check_controller_duplicate(payload.controller_id)
 
-        device_token = generate_device_token()
+        if payload.security_token:
+            token = payload.security_token
+            token_hash = hash_token(token)
+        else:
+            token = generate_device_token()
+            token_hash = hash_token(token)
 
         # Создание устройства
         target = TargetORM(
             controller_id=payload.controller_id,
             name=payload.name,
             description=payload.description,
-            security_token_hash=device_token,
+            security_token_hash=token_hash,
             created_by=created_by
         )
 
@@ -107,14 +113,17 @@ class TargetService:
         await self.db.commit()
         await self.db.refresh(target)
 
-        return TargetCreated.model_validate(target)
+        response = TargetCreated.model_validate(target)
+        # Возврат токена в открытом виде единоразово (при создании устройства)
+        response.security_token = token
+        return response
 
 
     async def update_target(
         self,
         controller_id: str,
         payload: TargetUpdate
-    ) -> TargetCreated:
+    ) -> TargetOut:
         """
         Обновляет параметры Target.
         """
@@ -140,27 +149,27 @@ class TargetService:
         await self.db.commit()
         await self.db.refresh(target)
 
-        return TargetCreated.model_validate(target)
+        return TargetOut.model_validate(target)
 
 
-    async def get_targets(self) -> list[TargetCreated]:
+    async def get_targets(self) -> list[TargetOut]:
         """
         Возвращает список всех целевых устройств в порядке создания
         (исключая мягко удаленные).
         """
         targets = await self.target_repo.get_all_undeleted()
-        return [TargetCreated.model_validate(t) for t in targets]
+        return [TargetOut.model_validate(t) for t in targets]
 
 
     async def get_target_by_id(
         self,
         controller_id: str
-    ) -> TargetCreated:
+    ) -> TargetOut:
         """
         Возвращает девайс по controller_ID.
         """
         target = await self._get_target_or_404(controller_id)
-        return TargetCreated.model_validate(target)
+        return TargetOut.model_validate(target)
 
 
     async def delete_target(
@@ -196,7 +205,7 @@ class TargetService:
         self,
         controller_id: str,
         payload: AssignedTType
-    ) -> TargetCreated:
+    ) -> TargetOut:
         """
         Назначает тип устройства (Target Type) на конкретное устройство (Target).
         """
@@ -231,7 +240,7 @@ class TargetService:
         await self.db.commit()
         await self.db.refresh(target)
 
-        return TargetCreated.model_validate(target)
+        return TargetOut.model_validate(target)
 
 
     async def get_assigned_target_type(
@@ -299,7 +308,7 @@ class TargetService:
         self,
         controller_id: str,
         payload: AssignedDSPut
-    ) -> tuple[TargetCreated, set[int]]:
+    ) -> tuple[TargetOut, set[int]]:
         """
         Назначает Distribution Set на целевое устройство (Target).
         Distribution Set и все назначенные на него Software Modules блокируются.
@@ -364,7 +373,7 @@ class TargetService:
         await self.db.commit()
         await self.db.refresh(target)
 
-        return TargetCreated.model_validate(target), group_ids
+        return TargetOut.model_validate(target), group_ids
 
 
     async def get_assigned_distribution_set(
@@ -495,11 +504,10 @@ class TargetService:
 
         target = await self._get_target_or_404(controller_id)
         new_token = generate_device_token()
-        # Пока так
+        # Показываем новый токен единоразово (при перезаписи)
         target.security_token_hash = new_token
         target.updated_at = datetime.now(timezone.utc)
 
         await self.db.commit()
         await self.db.refresh(target)
-
         return TargetCreated.model_validate(target)
