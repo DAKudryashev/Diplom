@@ -95,7 +95,7 @@ class ArtifactService:
         return StreamingResponse(
             zip_buffer,
             media_type="application/zip",
-            headers={"Content-Disposition": f'attachment; filename="{artifact.filename}.zip"'}
+            headers={"Content-Disposition": "attachment; filename=\"artifact.zip\""}
         )
 
 
