@@ -76,19 +76,19 @@ async def authenticate_device(
     db: AsyncSession = Depends(get_db)
 ) -> TargetORM:
     """Device Authentification for DDI API"""
-    stmt = select(TargetORM).where(
-        TargetORM.security_token_hash == token,
-        TargetORM.deleted == False
-    )
+    stmt = select(TargetORM).where(TargetORM.deleted == False)
     result = await db.execute(stmt)
-    target = result.scalar_one_or_none()
-    if not target:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid device token",
-            headers={"WWW-Authenticate": "TargetToken"},
-        )
-    return target
+    targets = result.scalars().all()
+
+    for target in targets:
+        if verify_token(token, target.security_token_hash):
+            return target
+
+    raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Invalid device token",
+        headers={"WWW-Authenticate": "TargetToken"},
+    )
 
 
 # --User Auth (JWT)--
