@@ -504,10 +504,13 @@ class TargetService:
 
         target = await self._get_target_or_404(controller_id)
         new_token = generate_device_token()
-        # Показываем новый токен единоразово (при перезаписи)
-        target.security_token_hash = new_token
+        target.security_token_hash = hash_token(new_token)
         target.updated_at = datetime.now(timezone.utc)
 
         await self.db.commit()
         await self.db.refresh(target)
-        return TargetCreated.model_validate(target)
+
+        response = TargetCreated.model_validate(target)
+        # Показываем новый токен единоразово (при перезаписи)
+        response.security_token = new_token
+        return response
