@@ -87,7 +87,7 @@ class RolloutService:
 
         update_data = payload.model_dump(exclude_unset=True)
         for key, value in update_data.items():
-            setattr(payload, key, value)
+            setattr(rollout, key, value)
 
         await self.db.commit()
         await self.db.refresh(rollout)
