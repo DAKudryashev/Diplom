@@ -26,14 +26,12 @@ const routes = [
       {
         path: 'distribution-sets',
         name: 'distribution-sets',
-        component: () => import('../views/PlaceholderView.vue'),
-        props: { title: 'Distribution Sets' },
+        component: () => import('../views/DistributionSetsView.vue'),
       },
       {
         path: 'rollouts',
         name: 'rollouts',
-        component: () => import('../views/PlaceholderView.vue'),
-        props: { title: 'Rollouts' },
+        component: () => import('../views/RolloutsView.vue'),
       },
     ],
   },

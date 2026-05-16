@@ -45,7 +45,7 @@ async function onSubmit() {
     <n-card title="OTA Сервер" style="width: 400px; max-width: 100%;">
       <n-form @submit.prevent="onSubmit">
         <n-form-item label="Логин">
-          <n-input v-model:value="username" autocomplete="username" />
+          <n-input v-model:value="username" autocomplete="username" placeholder="Введите логин" />
         </n-form-item>
         <n-form-item label="Пароль">
           <n-input
@@ -53,6 +53,7 @@ async function onSubmit() {
             type="password"
             show-password-on="click"
             autocomplete="current-password"
+            placeholder="Введите пароль"
             @keyup.enter="onSubmit"
           />
         </n-form-item>

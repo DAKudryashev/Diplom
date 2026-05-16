@@ -19,6 +19,8 @@ import {
   fetchTargets,
   fetchTarget,
   createTarget,
+  updateTarget,
+  regenerateTargetToken,
   deleteTarget,
   assignDistributionSet,
 } from '../api/targets'
@@ -38,7 +40,12 @@ const detailTarget = ref(null)
 
 const createOpen = ref(false)
 const createLoading = ref(false)
-const createForm = ref({ controller_id: '', name: '', description: '' })
+const createForm = ref({ controller_id: '', name: '', description: '', security_token: '' })
+
+const editOpen = ref(false)
+const editLoading = ref(false)
+const editControllerId = ref(null)
+const editForm = ref({ controller_id: '', name: '', description: '' })
 
 const assignOpen = ref(false)
 const assignLoading = ref(false)
@@ -48,6 +55,11 @@ const assignDistributionId = ref(null)
 const deleteOpen = ref(false)
 const deleteLoading = ref(false)
 const deleteControllerId = ref(null)
+
+const tokenLoading = ref(false)
+const tokenOpen = ref(false)
+const oneTimeToken = ref('')
+const tokenControllerId = ref('')
 
 const columns = [
   {
@@ -74,6 +86,10 @@ const columns = [
 
 const selectedControllerId = computed(() =>
   checkedRowKeys.value.length === 1 ? checkedRowKeys.value[0] : null
+)
+
+const selectedTarget = computed(() =>
+  targets.value.find((target) => target.controller_id === selectedControllerId.value) || null
 )
 
 function statusTagType(status) {
@@ -159,31 +175,125 @@ function onRowClick(row, event) {
 }
 
 function openCreate() {
-  createForm.value = { controller_id: '', name: '', description: '' }
+  createForm.value = { controller_id: '', name: '', description: '', security_token: '' }
   createOpen.value = true
 }
 
 async function submitCreate() {
-  const { controller_id, name, description } = createForm.value
+  const { controller_id, name, description, security_token } = createForm.value
   if (!controller_id.trim() || !name.trim()) {
     message.warning('Controller ID и Name обязательны')
     return
   }
 
+  const trimmedToken = security_token.trim()
+  if (trimmedToken && !isValidSecurityToken(trimmedToken)) {
+    message.warning('Токен должен состоять из 43 URL-safe символов')
+    return
+  }
+
   createLoading.value = true
   try {
-    await createTarget({
+    const createdTarget = await createTarget({
       controller_id: controller_id.trim(),
       name: name.trim(),
       description: description.trim() || null,
+      security_token: trimmedToken || null,
     })
     message.success('Target создан')
     createOpen.value = false
+    showOneTimeToken(createdTarget)
     await loadTargets()
   } catch (error) {
     message.error(getErrorMessage(error, 'Не удалось создать target'))
   } finally {
     createLoading.value = false
+  }
+}
+
+function isValidSecurityToken(value) {
+  return /^[A-Za-z0-9_-]{43}$/.test(value)
+}
+
+function openEdit() {
+  if (!selectedTarget.value) {
+    message.warning('Выберите один target в таблице')
+    return
+  }
+
+  editControllerId.value = selectedTarget.value.controller_id
+  editForm.value = {
+    controller_id: selectedTarget.value.controller_id,
+    name: selectedTarget.value.name,
+    description: selectedTarget.value.description || '',
+  }
+  editOpen.value = true
+}
+
+async function submitEdit() {
+  const { controller_id, name, description } = editForm.value
+  if (!controller_id.trim() || !name.trim()) {
+    message.warning('Controller ID и Name обязательны')
+    return
+  }
+
+  editLoading.value = true
+  try {
+    const updatedTarget = await updateTarget(editControllerId.value, {
+      controller_id: controller_id.trim(),
+      name: name.trim(),
+      description: description.trim() || null,
+    })
+    message.success('Target обновлён')
+    editOpen.value = false
+    checkedRowKeys.value = [updatedTarget.controller_id]
+    await loadTargets()
+    if (detailOpen.value) {
+      await openDetail(updatedTarget.controller_id)
+    }
+  } catch (error) {
+    message.error(getErrorMessage(error, 'Не удалось обновить target'))
+  } finally {
+    editLoading.value = false
+  }
+}
+
+function showOneTimeToken(target) {
+  if (!target?.security_token) return
+
+  oneTimeToken.value = target.security_token
+  tokenControllerId.value = target.controller_id
+  tokenOpen.value = true
+}
+
+async function copyOneTimeToken() {
+  try {
+    await navigator.clipboard.writeText(oneTimeToken.value)
+    message.success('Токен скопирован')
+  } catch {
+    message.warning('Не удалось скопировать токен автоматически')
+  }
+}
+
+async function regenerateToken() {
+  if (!selectedControllerId.value) {
+    message.warning('Выберите один target в таблице')
+    return
+  }
+
+  tokenLoading.value = true
+  try {
+    const updatedTarget = await regenerateTargetToken(selectedControllerId.value)
+    if (updatedTarget?.security_token) {
+      showOneTimeToken(updatedTarget)
+    } else {
+      message.warning('Токен обновлён, но API не вернул значение токена')
+    }
+    await loadTargets()
+  } catch (error) {
+    message.error(getErrorMessage(error, 'Не удалось обновить токен'))
+  } finally {
+    tokenLoading.value = false
   }
 }
 
@@ -225,21 +335,21 @@ async function openAssign() {
   try {
     distributionSets.value = await fetchDistributionSets()
   } catch (error) {
-    message.error(getErrorMessage(error, 'Не удалось загрузить distribution sets'))
+    message.error(getErrorMessage(error, 'Не удалось загрузить дистрибутивы'))
     assignOpen.value = false
   }
 }
 
 async function submitAssign() {
   if (!assignDistributionId.value) {
-    message.warning('Выберите distribution set')
+    message.warning('Выберите дистрибутив')
     return
   }
 
   assignLoading.value = true
   try {
     await assignDistributionSet(selectedControllerId.value, assignDistributionId.value)
-    message.success('Distribution set назначен')
+    message.success('Дистрибутив назначен')
     assignOpen.value = false
     await loadTargets()
     if (detailOpen.value && detailTarget.value?.controller_id === selectedControllerId.value) {
@@ -259,6 +369,9 @@ onMounted(loadTargets)
   <div>
     <n-space style="margin-bottom: 16px;">
       <n-button type="primary" @click="openCreate">Добавить</n-button>
+      <n-button :disabled="!selectedControllerId || editLoading" :loading="editLoading" @click="openEdit">
+        Изменить
+      </n-button>
       <n-button
         :disabled="!selectedControllerId || deleteLoading"
         :loading="deleteLoading"
@@ -266,7 +379,14 @@ onMounted(loadTargets)
       >
         Удалить
       </n-button>
-      <n-button :disabled="!selectedControllerId" @click="openAssign">Назначить набор</n-button>
+      <n-button
+        :disabled="!selectedControllerId || tokenLoading"
+        :loading="tokenLoading"
+        @click="regenerateToken"
+      >
+        Обновить токен
+      </n-button>
+      <n-button :disabled="!selectedControllerId" @click="openAssign">Назначить дистрибутив</n-button>
       <n-button :loading="loading" @click="loadTargets">Обновить</n-button>
     </n-space>
 
@@ -282,7 +402,7 @@ onMounted(loadTargets)
       })"
     />
 
-    <n-drawer v-model:show="detailOpen" :width="480" placement="right">
+    <n-drawer v-model:show="detailOpen" :width="620" placement="right">
       <template #header>Target details</template>
       <n-descriptions v-if="detailTarget" :column="1" label-placement="left" bordered>
         <n-descriptions-item
@@ -299,13 +419,25 @@ onMounted(loadTargets)
     <n-modal v-model:show="createOpen" preset="card" title="Новый target" style="width: 480px;">
       <n-form>
         <n-form-item label="Controller ID" required>
-          <n-input v-model:value="createForm.controller_id" />
+          <n-input v-model:value="createForm.controller_id" placeholder="Введите controller ID" />
         </n-form-item>
         <n-form-item label="Name" required>
-          <n-input v-model:value="createForm.name" />
+          <n-input v-model:value="createForm.name" placeholder="Введите имя устройства" />
         </n-form-item>
         <n-form-item label="Description">
-          <n-input v-model:value="createForm.description" type="textarea" />
+          <n-input
+            v-model:value="createForm.description"
+            type="textarea"
+            placeholder="Описание (необязательно)"
+          />
+        </n-form-item>
+        <n-form-item label="Security token">
+          <n-input
+            v-model:value="createForm.security_token"
+            maxlength="43"
+            show-count
+            placeholder="Оставьте пустым для автогенерации"
+          />
         </n-form-item>
       </n-form>
       <template #footer>
@@ -318,9 +450,49 @@ onMounted(loadTargets)
       </template>
     </n-modal>
 
-    <n-modal v-model:show="assignOpen" preset="card" title="Назначить distribution set" style="width: 480px;">
+    <n-modal v-model:show="editOpen" preset="card" title="Изменить target" style="width: 480px;">
       <n-form>
-        <n-form-item label="Distribution set">
+        <n-form-item label="Controller ID" required>
+          <n-input v-model:value="editForm.controller_id" placeholder="Введите controller ID" />
+        </n-form-item>
+        <n-form-item label="Name" required>
+          <n-input v-model:value="editForm.name" placeholder="Введите имя устройства" />
+        </n-form-item>
+        <n-form-item label="Description">
+          <n-input
+            v-model:value="editForm.description"
+            type="textarea"
+            placeholder="Описание (необязательно)"
+          />
+        </n-form-item>
+      </n-form>
+      <template #footer>
+        <n-space justify="end">
+          <n-button :disabled="editLoading" @click="editOpen = false">Отмена</n-button>
+          <n-button type="primary" :loading="editLoading" @click="submitEdit">
+            Сохранить
+          </n-button>
+        </n-space>
+      </template>
+    </n-modal>
+
+    <n-modal v-model:show="tokenOpen" preset="card" title="Токен устройства" style="width: 560px;">
+      <p>
+        Сохраните токен для target <strong>{{ tokenControllerId }}</strong>. После закрытия окна
+        его нельзя будет посмотреть повторно.
+      </p>
+      <n-input :value="oneTimeToken" readonly placeholder="Токен устройства" />
+      <template #footer>
+        <n-space justify="end">
+          <n-button @click="copyOneTimeToken">Скопировать</n-button>
+          <n-button type="primary" @click="tokenOpen = false">Готово</n-button>
+        </n-space>
+      </template>
+    </n-modal>
+
+    <n-modal v-model:show="assignOpen" preset="card" title="Назначить дистрибутив" style="width: 480px;">
+      <n-form>
+        <n-form-item label="Дистрибутив">
           <n-select
             v-model:value="assignDistributionId"
             :options="distributionSetOptions"

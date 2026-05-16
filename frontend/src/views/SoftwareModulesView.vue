@@ -19,7 +19,9 @@ import {
   fetchSoftwareModules,
   fetchSoftwareModule,
   createSoftwareModule,
+  updateSoftwareModule,
   deleteSoftwareModule,
+  unlockSoftwareModule,
   uploadArtifact,
   deleteArtifact,
   downloadArtifactFile,
@@ -41,6 +43,13 @@ const createOpen = ref(false)
 const createLoading = ref(false)
 const createForm = ref({ name: '', version: '', description: '' })
 
+const editOpen = ref(false)
+const editLoading = ref(false)
+const editModuleId = ref(null)
+const editForm = ref({ name: '', version: '', description: '' })
+
+const unlockLoading = ref(false)
+
 const uploadLoading = ref(false)
 const downloadingArtifactId = ref(null)
 
@@ -54,6 +63,10 @@ const deleteArtifactTarget = ref(null)
 
 const selectedSoftwareId = computed(() =>
   checkedRowKeys.value.length === 1 ? checkedRowKeys.value[0] : null
+)
+
+const selectedModule = computed(() =>
+  modules.value.find((module) => module.id === selectedSoftwareId.value) || null
 )
 
 const columns = [
@@ -223,6 +236,70 @@ async function submitCreate() {
   }
 }
 
+function openEdit() {
+  if (!selectedModule.value) {
+    message.warning('Выберите один программный модуль в таблице')
+    return
+  }
+
+  editModuleId.value = selectedModule.value.id
+  editForm.value = {
+    name: selectedModule.value.name,
+    version: selectedModule.value.version,
+    description: selectedModule.value.description || '',
+  }
+  editOpen.value = true
+}
+
+async function submitEdit() {
+  const { name, version, description } = editForm.value
+  if (!name.trim() || !version.trim()) {
+    message.warning('Название и версия обязательны')
+    return
+  }
+
+  editLoading.value = true
+  try {
+    const updatedModule = await updateSoftwareModule(editModuleId.value, {
+      name: name.trim(),
+      version: version.trim(),
+      description: description.trim() || null,
+    })
+    message.success('Программный модуль обновлён')
+    editOpen.value = false
+    checkedRowKeys.value = [updatedModule.id]
+    await loadModules()
+    if (detailOpen.value) {
+      await openDetail(updatedModule.id)
+    }
+  } catch (error) {
+    message.error(getErrorMessage(error, 'Не удалось обновить программный модуль'))
+  } finally {
+    editLoading.value = false
+  }
+}
+
+async function unlockSelectedModule() {
+  if (!selectedSoftwareId.value) {
+    message.warning('Выберите один программный модуль в таблице')
+    return
+  }
+
+  unlockLoading.value = true
+  try {
+    await unlockSoftwareModule(selectedSoftwareId.value)
+    message.success('Программный модуль разблокирован')
+    await loadModules()
+    if (detailOpen.value) {
+      await openDetail(selectedSoftwareId.value)
+    }
+  } catch (error) {
+    message.error(getErrorMessage(error, 'Не удалось разблокировать программный модуль'))
+  } finally {
+    unlockLoading.value = false
+  }
+}
+
 function confirmDelete() {
   if (!selectedSoftwareId.value) {
     message.warning('Выберите один программный модуль в таблице')
@@ -324,6 +401,20 @@ onMounted(loadModules)
     <n-space style="margin-bottom: 16px;">
       <n-button type="primary" @click="openCreate">Добавить</n-button>
       <n-button
+        :disabled="!selectedSoftwareId || editLoading || selectedModule?.locked"
+        :loading="editLoading"
+        @click="openEdit"
+      >
+        Изменить
+      </n-button>
+      <n-button
+        :disabled="!selectedSoftwareId || !selectedModule?.locked || unlockLoading"
+        :loading="unlockLoading"
+        @click="unlockSelectedModule"
+      >
+        Разблокировать
+      </n-button>
+      <n-button
         :disabled="!selectedSoftwareId || deleteModuleLoading"
         :loading="deleteModuleLoading"
         @click="confirmDelete"
@@ -385,13 +476,17 @@ onMounted(loadModules)
     <n-modal v-model:show="createOpen" preset="card" title="Новый программный модуль" style="width: 480px;">
       <n-form>
         <n-form-item label="Название" required>
-          <n-input v-model:value="createForm.name" />
+          <n-input v-model:value="createForm.name" placeholder="Введите название" />
         </n-form-item>
         <n-form-item label="Версия" required>
-          <n-input v-model:value="createForm.version" />
+          <n-input v-model:value="createForm.version" placeholder="Введите версию" />
         </n-form-item>
         <n-form-item label="Описание">
-          <n-input v-model:value="createForm.description" type="textarea" />
+          <n-input
+            v-model:value="createForm.description"
+            type="textarea"
+            placeholder="Описание (необязательно)"
+          />
         </n-form-item>
       </n-form>
       <template #footer>
@@ -399,6 +494,37 @@ onMounted(loadModules)
           <n-button @click="createOpen = false">Отмена</n-button>
           <n-button type="primary" :loading="createLoading" @click="submitCreate">
             Создать
+          </n-button>
+        </n-space>
+      </template>
+    </n-modal>
+
+    <n-modal
+      v-model:show="editOpen"
+      preset="card"
+      title="Изменить программный модуль"
+      style="width: 480px;"
+    >
+      <n-form>
+        <n-form-item label="Название" required>
+          <n-input v-model:value="editForm.name" placeholder="Введите название" />
+        </n-form-item>
+        <n-form-item label="Версия" required>
+          <n-input v-model:value="editForm.version" placeholder="Введите версию" />
+        </n-form-item>
+        <n-form-item label="Описание">
+          <n-input
+            v-model:value="editForm.description"
+            type="textarea"
+            placeholder="Описание (необязательно)"
+          />
+        </n-form-item>
+      </n-form>
+      <template #footer>
+        <n-space justify="end">
+          <n-button :disabled="editLoading" @click="editOpen = false">Отмена</n-button>
+          <n-button type="primary" :loading="editLoading" @click="submitEdit">
+            Сохранить
           </n-button>
         </n-space>
       </template>

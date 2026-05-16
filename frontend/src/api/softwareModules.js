@@ -12,8 +12,16 @@ export function createSoftwareModule(payload) {
   return api.post('/software_modules', payload).then((r) => r.data)
 }
 
+export function updateSoftwareModule(softwareId, payload) {
+  return api.put(`/software_modules/${softwareId}`, payload).then((r) => r.data)
+}
+
 export function deleteSoftwareModule(softwareId) {
   return api.delete(`/software_modules/${softwareId}`)
+}
+
+export function unlockSoftwareModule(softwareId) {
+  return api.delete(`/software_modules/${softwareId}/locked`)
 }
 
 export function uploadArtifact(softwareId, file) {

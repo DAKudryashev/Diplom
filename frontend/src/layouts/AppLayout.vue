@@ -9,9 +9,9 @@ const router = useRouter()
 
 const menuOptions = [
   { label: 'Устройства', key: 'targets' },
-  { label: 'Наборы распространения', key: 'distribution-sets' },
+  { label: 'Дистрибутивы', key: 'distribution-sets' },
   { label: 'Программные модули', key: 'software-modules' },
-  { label: 'Развертывания', key: 'rollouts' },
+  { label: 'Кампании', key: 'rollouts' },
 ]
 
 const activeKey = computed(() => route.name)
