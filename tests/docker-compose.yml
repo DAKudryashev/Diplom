@@ -1,0 +1,16 @@
+# Только симулятор устройства. OTA-сервер и UI — на хосте (uvicorn + npm).
+#
+#   python tests/scripts/prepare_demo.py
+#   docker compose -f tests/docker-compose.yml up --build device
+#
+# или просто: tests\scripts\run_device.cmd
+
+services:
+  device:
+    build: ./device
+    env_file:
+      - path: ./device/.env
+        required: true
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped

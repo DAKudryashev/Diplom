@@ -1,0 +1,339 @@
+{
+  "timestamp": "20260518_071516",
+  "device_count": 10,
+  "wall_clock_ms": 7700.9,
+  "cycles_ok": 10,
+  "cycles_fail": 0,
+  "endpoint_summaries": [
+    {
+      "endpoint": "ddi.GET /controller/{id}",
+      "count": 10,
+      "min_ms": 1885.33,
+      "avg_ms": 2396.95,
+      "median_ms": 2391.64,
+      "p95_ms": 2854.29,
+      "max_ms": 2920.66
+    },
+    {
+      "endpoint": "ddi.GET /software_modules/{sm}/artifacts/{id}",
+      "count": 10,
+      "min_ms": 1594.01,
+      "avg_ms": 2385.04,
+      "median_ms": 2454.27,
+      "p95_ms": 2989.21,
+      "max_ms": 3071.72
+    },
+    {
+      "endpoint": "ddi.POST /deployment_base/{id}/feedback [finished]",
+      "count": 10,
+      "min_ms": 81.89,
+      "avg_ms": 468.69,
+      "median_ms": 569.44,
+      "p95_ms": 624.17,
+      "max_ms": 626.09
+    },
+    {
+      "endpoint": "ddi.POST /deployment_base/{id}/feedback [running]",
+      "count": 10,
+      "min_ms": 132.73,
+      "avg_ms": 376.36,
+      "median_ms": 307.47,
+      "p95_ms": 624.33,
+      "max_ms": 625.73
+    }
+  ],
+  "cycle_times_ms": [
+    5949.23,
+    6840.61,
+    5412.31,
+    5815.33,
+    5612.92,
+    6437.77,
+    6184.74,
+    5485.83,
+    5816.63,
+    5032.93
+  ],
+  "requests": [
+    {
+      "controller_id": "load-dev2-02",
+      "endpoint": "ddi.GET /controller/{id}",
+      "method": "GET",
+      "status_code": 200,
+      "duration_ms": 2541.0753999999542
+    },
+    {
+      "controller_id": "load-dev2-04",
+      "endpoint": "ddi.GET /controller/{id}",
+      "method": "GET",
+      "status_code": 200,
+      "duration_ms": 2102.71769999963
+    },
+    {
+      "controller_id": "load-dev2-05",
+      "endpoint": "ddi.GET /controller/{id}",
+      "method": "GET",
+      "status_code": 200,
+      "duration_ms": 1885.3266999999505
+    },
+    {
+      "controller_id": "load-dev2-01",
+      "endpoint": "ddi.GET /controller/{id}",
+      "method": "GET",
+      "status_code": 200,
+      "duration_ms": 2773.165600000084
+    },
+    {
+      "controller_id": "load-dev2-03",
+      "endpoint": "ddi.GET /controller/{id}",
+      "method": "GET",
+      "status_code": 200,
+      "duration_ms": 2325.546700000359
+    },
+    {
+      "controller_id": "load-dev2-08",
+      "endpoint": "ddi.GET /controller/{id}",
+      "method": "GET",
+      "status_code": 200,
+      "duration_ms": 2457.741000000169
+    },
+    {
+      "controller_id": "load-dev2-09",
+      "endpoint": "ddi.GET /controller/{id}",
+      "method": "GET",
+      "status_code": 200,
+      "duration_ms": 2241.4661000002525
+    },
+    {
+      "controller_id": "load-dev2-07",
+      "endpoint": "ddi.GET /controller/{id}",
+      "method": "GET",
+      "status_code": 200,
+      "duration_ms": 2696.151099999952
+    },
+    {
+      "controller_id": "load-dev2-10",
+      "endpoint": "ddi.GET /controller/{id}",
+      "method": "GET",
+      "status_code": 200,
+      "duration_ms": 2025.6806000002143
+    },
+    {
+      "controller_id": "load-dev2-06",
+      "endpoint": "ddi.GET /controller/{id}",
+      "method": "GET",
+      "status_code": 200,
+      "duration_ms": 2920.656200000394
+    },
+    {
+      "controller_id": "load-dev2-03",
+      "endpoint": "ddi.GET /software_modules/{sm}/artifacts/{id}",
+      "method": "GET",
+      "status_code": 200,
+      "duration_ms": 2082.8818999998475
+    },
+    {
+      "controller_id": "load-dev2-01",
+      "endpoint": "ddi.GET /software_modules/{sm}/artifacts/{id}",
+      "method": "GET",
+      "status_code": 200,
+      "duration_ms": 2268.5241999997743
+    },
+    {
+      "controller_id": "load-dev2-04",
+      "endpoint": "ddi.GET /software_modules/{sm}/artifacts/{id}",
+      "method": "GET",
+      "status_code": 200,
+      "duration_ms": 2274.60069999961
+    },
+    {
+      "controller_id": "load-dev2-03",
+      "endpoint": "ddi.POST /deployment_base/{id}/feedback [running]",
+      "method": "POST",
+      "status_code": 200,
+      "duration_ms": 187.06860000020242
+    },
+    {
+      "controller_id": "load-dev2-01",
+      "endpoint": "ddi.POST /deployment_base/{id}/feedback [running]",
+      "method": "POST",
+      "status_code": 200,
+      "duration_ms": 373.610699999972
+    },
+    {
+      "controller_id": "load-dev2-05",
+      "endpoint": "ddi.GET /software_modules/{sm}/artifacts/{id}",
+      "method": "GET",
+      "status_code": 200,
+      "duration_ms": 2646.2437000000136
+    },
+    {
+      "controller_id": "load-dev2-03",
+      "endpoint": "ddi.POST /deployment_base/{id}/feedback [finished]",
+      "method": "POST",
+      "status_code": 200,
+      "duration_ms": 592.4956999997448
+    },
+    {
+      "controller_id": "load-dev2-04",
+      "endpoint": "ddi.POST /deployment_base/{id}/feedback [running]",
+      "method": "POST",
+      "status_code": 200,
+      "duration_ms": 594.5699999997487
+    },
+    {
+      "controller_id": "load-dev2-08",
+      "endpoint": "ddi.GET /software_modules/{sm}/artifacts/{id}",
+      "method": "GET",
+      "status_code": 200,
+      "duration_ms": 1599.2713999999069
+    },
+    {
+      "controller_id": "load-dev2-10",
+      "endpoint": "ddi.GET /software_modules/{sm}/artifacts/{id}",
+      "method": "GET",
+      "status_code": 200,
+      "duration_ms": 1594.0107999999782
+    },
+    {
+      "controller_id": "load-dev2-02",
+      "endpoint": "ddi.GET /software_modules/{sm}/artifacts/{id}",
+      "method": "GET",
+      "status_code": 200,
+      "duration_ms": 2888.3553999999094
+    },
+    {
+      "controller_id": "load-dev2-01",
+      "endpoint": "ddi.POST /deployment_base/{id}/feedback [finished]",
+      "method": "POST",
+      "status_code": 200,
+      "duration_ms": 242.30420000003505
+    },
+    {
+      "controller_id": "load-dev2-05",
+      "endpoint": "ddi.POST /deployment_base/{id}/feedback [running]",
+      "method": "POST",
+      "status_code": 200,
+      "duration_ms": 241.32509999981266
+    },
+    {
+      "controller_id": "load-dev2-04",
+      "endpoint": "ddi.POST /deployment_base/{id}/feedback [finished]",
+      "method": "POST",
+      "status_code": 200,
+      "duration_ms": 626.0855000000447
+    },
+    {
+      "controller_id": "load-dev2-08",
+      "endpoint": "ddi.POST /deployment_base/{id}/feedback [running]",
+      "method": "POST",
+      "status_code": 200,
+      "duration_ms": 622.6065000000744
+    },
+    {
+      "controller_id": "load-dev2-02",
+      "endpoint": "ddi.POST /deployment_base/{id}/feedback [running]",
+      "method": "POST",
+      "status_code": 200,
+      "duration_ms": 619.6026000002348
+    },
+    {
+      "controller_id": "load-dev2-10",
+      "endpoint": "ddi.POST /deployment_base/{id}/feedback [running]",
+      "method": "POST",
+      "status_code": 200,
+      "duration_ms": 625.7335000000239
+    },
+    {
+      "controller_id": "load-dev2-05",
+      "endpoint": "ddi.POST /deployment_base/{id}/feedback [finished]",
+      "method": "POST",
+      "status_code": 200,
+      "duration_ms": 621.8251000000237
+    },
+    {
+      "controller_id": "load-dev2-07",
+      "endpoint": "ddi.GET /software_modules/{sm}/artifacts/{id}",
+      "method": "GET",
+      "status_code": 200,
+      "duration_ms": 2633.942699999807
+    },
+    {
+      "controller_id": "load-dev2-02",
+      "endpoint": "ddi.POST /deployment_base/{id}/feedback [finished]",
+      "method": "POST",
+      "status_code": 200,
+      "duration_ms": 570.4146000002766
+    },
+    {
+      "controller_id": "load-dev2-10",
+      "endpoint": "ddi.POST /deployment_base/{id}/feedback [finished]",
+      "method": "POST",
+      "status_code": 200,
+      "duration_ms": 568.4712999996009
+    },
+    {
+      "controller_id": "load-dev2-08",
+      "endpoint": "ddi.POST /deployment_base/{id}/feedback [finished]",
+      "method": "POST",
+      "status_code": 200,
+      "duration_ms": 574.4579000001977
+    },
+    {
+      "controller_id": "load-dev2-06",
+      "endpoint": "ddi.GET /software_modules/{sm}/artifacts/{id}",
+      "method": "GET",
+      "status_code": 200,
+      "duration_ms": 2790.8190000002833
+    },
+    {
+      "controller_id": "load-dev2-07",
+      "endpoint": "ddi.POST /deployment_base/{id}/feedback [running]",
+      "method": "POST",
+      "status_code": 200,
+      "duration_ms": 164.0239999996993
+    },
+    {
+      "controller_id": "load-dev2-06",
+      "endpoint": "ddi.POST /deployment_base/{id}/feedback [running]",
+      "method": "POST",
+      "status_code": 200,
+      "duration_ms": 132.73499999968408
+    },
+    {
+      "controller_id": "load-dev2-09",
+      "endpoint": "ddi.GET /software_modules/{sm}/artifacts/{id}",
+      "method": "GET",
+      "status_code": 200,
+      "duration_ms": 3071.7187000000195
+    },
+    {
+      "controller_id": "load-dev2-07",
+      "endpoint": "ddi.POST /deployment_base/{id}/feedback [finished]",
+      "method": "POST",
+      "status_code": 200,
+      "duration_ms": 467.98949999993056
+    },
+    {
+      "controller_id": "load-dev2-06",
+      "endpoint": "ddi.POST /deployment_base/{id}/feedback [finished]",
+      "method": "POST",
+      "status_code": 200,
+      "duration_ms": 340.97939999992377
+    },
+    {
+      "controller_id": "load-dev2-09",
+      "endpoint": "ddi.POST /deployment_base/{id}/feedback [running]",
+      "method": "POST",
+      "status_code": 200,
+      "duration_ms": 202.30050000009214
+    },
+    {
+      "controller_id": "load-dev2-09",
+      "endpoint": "ddi.POST /deployment_base/{id}/feedback [finished]",
+      "method": "POST",
+      "status_code": 200,
+      "duration_ms": 81.88979999977164
+    }
+  ]
+}
